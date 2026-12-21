@@ -108,6 +108,25 @@
     .lock-card input { margin-bottom: 10px; font-size: 15px; padding: 8px 10px; letter-spacing: 0.15em; }
     .lock-card button { width: 100%; }
     .lock-error { min-height: 18px; margin-top: 8px; color: #f39c8e; font-size: 12px; }
+    /* 图标编辑：直接显示缩略图，可上传或从已有图标里选 */
+    .icon-field { display: flex; align-items: center; gap: 8px; min-height: 40px; flex-wrap: wrap; }
+    .icon-thumb { width: 40px; height: 40px; border-radius: 6px; border: 1px solid var(--line); background: #111; object-fit: contain; flex: 0 0 auto; }
+    .icon-thumb.icon-missing { opacity: 0.3; }
+    .icon-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .icon-actions button { padding: 5px 9px; font-size: 12px; }
+    .icon-pending { color: var(--warn); font-size: 11px; }
+    .icon-mini { width: 16px; height: 16px; object-fit: contain; vertical-align: middle; border-radius: 3px; background: #111; }
+    .picker { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.65); display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .picker-panel { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--gold); border-radius: 10px; width: min(860px, 100%); max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; }
+    .picker-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+    .picker-head .picker-count { color: var(--muted); font-size: 12px; }
+    .picker-head .picker-spacer { flex: 1; }
+    .picker-grid { padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; overflow: auto; }
+    .picker-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: #1a1a10; border: 1px solid transparent; }
+    .picker-item:hover { border-color: var(--gold); }
+    .picker-item img { width: 44px; height: 44px; object-fit: contain; }
+    .picker-item span { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .picker-empty { padding: 24px; color: var(--muted); text-align: center; grid-column: 1 / -1; }
 </style>
 </head>
 <body class="locked">
@@ -167,9 +186,21 @@
 <main id="editorArea"></main>
 <datalist id="iconList"></datalist>
 <datalist id="masterNames"></datalist>
+<div id="iconPicker" class="picker hidden">
+    <div class="picker-panel">
+        <div class="picker-head">
+            <strong>选择图标</strong>
+            <span class="picker-count" id="iconPickerCount"></span>
+            <span class="picker-spacer"></span>
+            <button id="iconPickerClose" type="button">关闭</button>
+        </div>
+        <div class="picker-grid" id="iconPickerGrid"></div>
+    </div>
+</div>
 <footer class="hint">
     改动完点右上角「保存到 GitHub」，稍等几十秒 GitHub Pages 会自动更新。
     编辑的是 <code>data.xlsx</code>：完整信息页（如主页）按五列编辑；简略页只写名字和行标题（<code>style</code> 列填 <code>linetitle</code> 就是行标题），链接信息会自动从完整页按名字取。
+    图标点「上传图标」选图片（自动压成 256px 的 webp 上传到 <code>img/icon/</code>），或点「选用已有」从仓库现有图标里挑；底板样式 1~6 分别是：资讯、查分、资源、工具、bot、店铺。
     保存会用 SheetJS 重新生成整个工作簿，原表格里的单元格颜色、列宽等格式不会保留（这些不是页面要读的数据）。
 </footer>
 
@@ -188,6 +219,14 @@
         icon: ['icon', '图标'],
         style: ['style', '样式']
     };
+
+    /* 底板样式 1~6 的中文名（只改编辑器里的显示名，xlsx 里仍存 1~6） */
+    var STYLE_NAMES = { 1: '资讯', 2: '查分', 3: '资源', 4: '工具', 5: 'bot', 6: '店铺' };
+    /* 空的 1x1 透明图，占位用，避免显示破图 */
+    var BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+    /* 已选但还没保存到 GitHub 的图标：fieldName(数据里写的名字) -> { storageName, bytes, dataUrl } */
+    var pendingIcons = {};
+    var pickerTarget = null;
 
     var state = {
         booted: false,
@@ -251,6 +290,223 @@
     }
 
     function isGitHubPages() { return /\.github\.io$/i.test(location.hostname); }
+
+    /* ---------- 图标：显示 / 选择 / 上传 ---------- */
+
+    function iconWebpName(name) {
+        return cellText(name).replace(/\.[^.\/]+$/, '') + '.webp';
+    }
+
+    function iconExists(fieldName) {
+        if (pendingIcons[fieldName]) return true;
+        if (!state.icons) return true;      // 拿不到目录清单时不做判断
+        return !!state.icons[fieldName] || !!state.icons[iconWebpName(fieldName)];
+    }
+
+    /* 把图标显示到 img 上：优先 .webp，失败回退原文件名；都没有就显示透明占位 */
+    function applyIconPreview(img, fieldName) {
+        img.onerror = null;
+        img.classList.toggle('icon-missing', !fieldName);
+        if (!fieldName) { img.src = BLANK_ICON; return; }
+        var pending = pendingIcons[fieldName];
+        if (pending && pending.dataUrl) { img.src = pending.dataUrl; return; }
+        img.src = 'img/icon/' + iconWebpName(fieldName);
+        img.onerror = function () {
+            img.onerror = null;
+            img.src = 'img/icon/' + fieldName;
+            img.onerror = function () {
+                img.onerror = null;
+                img.classList.add('icon-missing');
+                img.src = BLANK_ICON;
+            };
+        };
+    }
+
+    /* 图标选择器用：把 img/icon 里同底名的 .webp 与原图合并成一个条目，优先保留原扩展名 */
+    function iconPickerNames() {
+        if (!state.icons) return [];
+        var byBase = {};
+        Object.keys(state.icons).forEach(function (n) {
+            if (!/\.(png|jpe?g|gif|webp|ico|svg|bmp)$/i.test(n)) return;
+            var base = n.replace(/\.[^.]+$/, '');
+            var cur = byBase[base];
+            if (!cur || (/\.webp$/i.test(cur) && !/\.webp$/i.test(n))) byBase[base] = n;
+        });
+        return Object.keys(byBase).sort().map(function (k) { return byBase[k]; });
+    }
+
+    function openIconPicker(row, cols) {
+        pickerTarget = { row: row, cols: cols };
+        renderIconPicker();
+        $('iconPicker').classList.remove('hidden');
+    }
+
+    function closeIconPicker() {
+        pickerTarget = null;
+        $('iconPicker').classList.add('hidden');
+    }
+
+    function renderIconPicker() {
+        var grid = $('iconPickerGrid');
+        grid.innerHTML = '';
+        var names = iconPickerNames();
+        $('iconPickerCount').textContent = names.length ? ('共 ' + names.length + ' 个') : '';
+        if (!names.length) {
+            var empty = document.createElement('div');
+            empty.className = 'picker-empty';
+            empty.textContent = state.icons ? 'img/icon/ 里还没有图标，先点「上传图标」吧' : '拿不到图标目录列表（GitHub 目录读取失败），可以先上传图标';
+            grid.appendChild(empty);
+            return;
+        }
+        names.forEach(function (name) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'picker-item';
+            item.title = name;
+            var img = document.createElement('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            applyIconPreview(img, name);
+            var label = document.createElement('span');
+            label.textContent = name.replace(/\.[^.]+$/, '');
+            item.appendChild(img);
+            item.appendChild(label);
+            item.addEventListener('click', function () {
+                if (pickerTarget) {
+                    pickerTarget.row[pickerTarget.cols.icon] = name;
+                    markDirty();
+                }
+                closeIconPicker();
+                renderSheet();
+            });
+            grid.appendChild(item);
+        });
+    }
+
+    /* 上传：在浏览器里压成最长边 256 的 webp（与 tools/compress-icons.py 同规格），
+       数据里的 icon 列写用户上传时的原始文件名，仓库里存 <底名>.webp ——
+       页面加载图标时会先试 .webp，所以两边都能正确显示。 */
+    function compressIconFile(file) {
+        return new Promise(function (resolve, reject) {
+            if (!file || (file.type && file.type.indexOf('image/') !== 0)) {
+                reject(new Error('不是图片文件'));
+                return;
+            }
+            var originalName = String(file.name || 'icon').replace(/[\\/:*?"<>|\s]+/g, '_');
+            if (!originalName) originalName = 'icon';
+            var url = URL.createObjectURL(file);
+            var img = new Image();
+            img.onload = function () {
+                try {
+                    var w = img.naturalWidth || img.width;
+                    var h = img.naturalHeight || img.height;
+                    if (!w || !h) throw new Error('图片尺寸为 0');
+                    var MAX = 256;
+                    var k = Math.min(1, MAX / Math.max(w, h));
+                    var cw = Math.max(1, Math.round(w * k));
+                    var ch = Math.max(1, Math.round(h * k));
+                    var canvas = document.createElement('canvas');
+                    canvas.width = cw;
+                    canvas.height = ch;
+                    var ctx = canvas.getContext('2d');
+                    ctx.clearRect(0, 0, cw, ch);
+                    ctx.drawImage(img, 0, 0, cw, ch);
+                    canvas.toBlob(function (blob) {
+                        URL.revokeObjectURL(url);
+                        if (!blob) { reject(new Error('图片转换失败')); return; }
+                        blob.arrayBuffer().then(function (ab) {
+                            resolve({
+                                fieldName: originalName,
+                                storageName: originalName.replace(/\.[^.\/]+$/, '') + '.webp',
+                                bytes: new Uint8Array(ab),
+                                dataUrl: canvas.toDataURL('image/webp', 0.85)
+                            });
+                        });
+                    }, 'image/webp', 0.85);
+                } catch (e) {
+                    URL.revokeObjectURL(url);
+                    reject(e);
+                }
+            };
+            img.onerror = function () {
+                URL.revokeObjectURL(url);
+                reject(new Error('无法读取为图片'));
+            };
+            img.src = url;
+        });
+    }
+
+    function handleIconUpload(file, row, cols) {
+        compressIconFile(file).then(function (res) {
+            pendingIcons[res.fieldName] = {
+                storageName: res.storageName,
+                bytes: res.bytes,
+                dataUrl: res.dataUrl
+            };
+            row[cols.icon] = res.fieldName;
+            markDirty();
+            renderSheet();
+            updateStatus();
+        }).catch(function (err) {
+            window.alert('图标处理失败：' + (err && err.message ? err.message : err));
+        });
+    }
+
+    /* 当前所有完整页里实际引用到的 icon 字段，用来剔除已不再引用的待上传图标 */
+    function referencedIconFields() {
+        var refs = {};
+        state.sheets.forEach(function (sheet) {
+            var cols = sheet.columns;
+            if (cols.url < 0) return;
+            sheet.rows.forEach(function (row) {
+                var icon = cellText(row[cols.icon]).trim();
+                if (icon) refs[icon] = true;
+            });
+        });
+        return refs;
+    }
+
+    /* 把待上传图标按顺序 PUT 到 img/icon/，已存在同名文件时先取 sha 再覆盖 */
+    function uploadPendingIcons() {
+        var refs = referencedIconFields();
+        Object.keys(pendingIcons).forEach(function (field) {
+            if (!refs[field]) delete pendingIcons[field];
+        });
+        var keys = Object.keys(pendingIcons);
+        var uploaded = 0;
+        var chain = Promise.resolve();
+        keys.forEach(function (field) {
+            chain = chain.then(function () {
+                var item = pendingIcons[field];
+                if (!item) return null;
+                var path = '/contents/img/icon/' + encodeURIComponent(item.storageName);
+                return ghJson(path + '?ref=' + encodeURIComponent(state.branch)).then(function (data) {
+                    return data && data.sha ? data.sha : null;
+                }).catch(function (err) {
+                    if (err.status === 404) return null;
+                    throw err;
+                }).then(function (sha) {
+                    var body = {
+                        message: '上传图标 ' + item.storageName,
+                        content: bytesToBase64(item.bytes),
+                        branch: state.branch
+                    };
+                    if (sha) body.sha = sha;
+                    return ghJson(path, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+                }).then(function () {
+                    delete pendingIcons[field];
+                    if (!state.icons) state.icons = {};
+                    state.icons[item.storageName] = true;
+                    uploaded++;
+                });
+            });
+        });
+        return chain.then(function () { return uploaded; });
+    }
 
     /* ---------- 本地配置 / Token ---------- */
 
@@ -377,7 +633,7 @@
                 var name = cellText(row[cols.name]).trim();
                 var url = cellText(row[cols.url]).trim();
                 if (!name || !url) return;
-                if (!map[name]) map[name] = { url: url, sheet: sheet.name };
+                if (!map[name]) map[name] = { url: url, sheet: sheet.name, icon: cellText(row[cols.icon]).trim() };
             });
         });
         return map;
@@ -410,8 +666,8 @@
                     var n = parseInt(styleText, 10);
                     if (isNaN(n) || n < 1 || n > 6) errors.push(where + '：底板样式必须是 1~6 的整数');
                     var icon = cellText(row[cols.icon]).trim();
-                    if (!icon) warnings.push(where + '：图标文件名为空');
-                    else if (state.icons && !state.icons[icon]) warnings.push(where + '：图标 img/icon/' + icon + ' 不存在');
+                    if (!icon) warnings.push(where + '：没有选择图标');
+                    else if (!iconExists(icon)) warnings.push(where + '：图标 img/icon/' + icon + ' 不存在');
                     if (state.introDirs && name && !state.introDirs[name]) warnings.push(where + '：img/intro/ 下没有同名文件夹（没有预览图）');
                 } else if (name && !master[name]) {
                     warnings.push(where + '：主页里没有同名条目，页面上会显示暗置底板');
@@ -541,6 +797,8 @@
         if (state.sourceLabel) bits.push('数据源：' + state.sourceLabel);
         bits.push(state.token ? 'Token：已填' : 'Token：未填');
         if (state.sha) bits.push('sha：' + state.sha.slice(0, 7));
+        var pendingCount = Object.keys(pendingIcons).length;
+        if (pendingCount) bits.push('待上传图标 ' + pendingCount + ' 个');
         bits.push(state.saving ? '正在保存…' : (state.dirty ? '● 有未保存修改' : '已同步'));
         $('statusBar').textContent = bits.join('  ｜  ');
         $('statusBar').className = 'statusbar' + (state.dirty ? ' dirty' : '');
@@ -683,13 +941,41 @@
                 descWrap.appendChild(descInput);
                 fields.appendChild(descWrap);
 
-                var iconWrap = fieldWrap('图标（img/icon/ 下文件名）');
-                var iconInput = document.createElement('input');
-                iconInput.type = 'text';
-                iconInput.value = cellText(row[cols.icon]);
-                iconInput.setAttribute('list', 'iconList');
-                iconInput.addEventListener('input', function () { row[cols.icon] = iconInput.value; markDirty(); });
-                iconWrap.appendChild(iconInput);
+                var iconWrap = fieldWrap('图标');
+                var iconField = document.createElement('div');
+                iconField.className = 'icon-field';
+                var iconThumb = document.createElement('img');
+                iconThumb.className = 'icon-thumb';
+                iconThumb.alt = '';
+                var iconName = cellText(row[cols.icon]).trim();
+                applyIconPreview(iconThumb, iconName);
+                iconField.appendChild(iconThumb);
+
+                var iconActs = document.createElement('div');
+                iconActs.className = 'icon-actions';
+                iconActs.appendChild(makeButton('上传图标', '', function () { fileInput.click(); }));
+                iconActs.appendChild(makeButton('选用已有', '', function () { openIconPicker(row, cols); }));
+                iconField.appendChild(iconActs);
+
+                var fileInput = document.createElement('input');
+                fileInput.type = 'file';
+                fileInput.accept = 'image/*';
+                fileInput.style.display = 'none';
+                fileInput.addEventListener('change', function () {
+                    var file = fileInput.files && fileInput.files[0];
+                    if (!file) return;
+                    handleIconUpload(file, row, cols);
+                    fileInput.value = '';
+                });
+                iconField.appendChild(fileInput);
+
+                if (pendingIcons[iconName]) {
+                    var pendingTag = document.createElement('span');
+                    pendingTag.className = 'icon-pending';
+                    pendingTag.textContent = '待上传';
+                    iconField.appendChild(pendingTag);
+                }
+                iconWrap.appendChild(iconField);
                 fields.appendChild(iconWrap);
 
                 var styleWrap = fieldWrap('底板样式');
@@ -697,7 +983,8 @@
                 for (var s = 1; s <= 6; s++) {
                     var opt = document.createElement('option');
                     opt.value = String(s);
-                    opt.textContent = '样式 ' + s;
+                    opt.textContent = STYLE_NAMES[s] || ('样式 ' + s);
+                    opt.title = '样式 ' + s;
                     styleSelect.appendChild(opt);
                 }
                 if (kind === 'title') {
@@ -741,7 +1028,15 @@
                     if (master) {
                         var info = document.createElement('span');
                         info.className = 'from-master';
-                        info.textContent = '取自完整页：' + master.url;
+                        if (master.icon) {
+                            var mini = document.createElement('img');
+                            mini.className = 'icon-mini';
+                            mini.alt = '';
+                            applyIconPreview(mini, master.icon);
+                            info.appendChild(mini);
+                            info.appendChild(document.createTextNode(' '));
+                        }
+                        info.appendChild(document.createTextNode('取自完整页：' + master.url));
                         fields.appendChild(info);
                     }
                 }
@@ -844,8 +1139,13 @@
         if (message === null) return;
         state.saving = true;
         updateStatus();
+        var uploadedIconCount = 0;
         var p = state.sha ? Promise.resolve() : ghGetFile().then(function (info) { state.sha = info.sha; });
         p.then(function () {
+            /* 刚选的图标先上传到 img/icon/，再提交 data.xlsx */
+            return uploadPendingIcons();
+        }).then(function (n) {
+            uploadedIconCount = n || 0;
             var bytes = workbookBytes();
             return ghJson('/contents/data.xlsx', {
                 method: 'PUT',
@@ -861,7 +1161,8 @@
             state.sha = res && res.content ? res.content.sha : state.sha;
             state.dirty = false;
             var commitUrl = res && res.commit && res.commit.html_url ? res.commit.html_url : '';
-            window.alert('已提交到 GitHub。\n' + (commitUrl ? commitUrl + '\n' : '') + 'GitHub Pages 一般几十秒后自动更新。');
+            window.alert('已提交到 GitHub。' + (uploadedIconCount ? '（同时上传了 ' + uploadedIconCount + ' 个图标）' : '') +
+                '\n' + (commitUrl ? commitUrl + '\n' : '') + 'GitHub Pages 一般几十秒后自动更新。');
         }).catch(function (err) {
             if (err.status === 409) {
                 window.alert('提交失败：仓库里的 data.xlsx 已被别处更新（sha 变了）。\n请点「重新加载」获取最新内容后再改，或先导出你的修改。');
@@ -959,6 +1260,10 @@
         $('btnAddTitle').addEventListener('click', function () { addRow('title'); });
         $('btnNewSheet').addEventListener('click', newSheet);
         $('btnDelSheet').addEventListener('click', deleteSheet);
+        $('iconPickerClose').addEventListener('click', closeIconPicker);
+        $('iconPicker').addEventListener('click', function (e) {
+            if (e.target === $('iconPicker')) closeIconPicker();
+        });
         $('cfgApply').addEventListener('click', applySettings);
         $('cfgClearToken').addEventListener('click', function () {
             state.token = '';
