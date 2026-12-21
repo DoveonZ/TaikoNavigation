@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TaikoNavigation 编辑器</title>
+<script src="vendor/xlsx.full.min.js"></script>
+<style>
+    :root {
+        --gold: #cc9c56;
+        --bg: #16160d;
+        --panel: #232316;
+        --panel-2: #1c1c11;
+        --field: #12120a;
+        --line: #3a3626;
+        --text: #f2ead9;
+        --muted: #a79d88;
+        --danger: #e2685a;
+        --warn: #e0b04a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+        background: radial-gradient(1200px 600px at 50% -10%, #2a2818 0%, var(--bg) 60%);
+        color: var(--text);
+        font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+        font-size: 14px;
+        min-height: 100vh;
+    }
+    .topbar {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 12px 16px; background: #0d0d07; border-bottom: 2px solid var(--gold);
+        position: sticky; top: 0; z-index: 20;
+    }
+    .brand { font-weight: 900; letter-spacing: 0.08em; color: var(--gold); font-size: 1.15rem; }
+    .brand small { color: #d8cbb0; font-weight: 700; letter-spacing: 0.02em; }
+    .top-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-left: auto; align-items: center; }
+    .backlink { color: #d8cbb0; text-decoration: none; font-size: 13px; border: 1px solid var(--line); padding: 6px 10px; border-radius: 6px; }
+    .backlink:hover { border-color: var(--gold); color: #fff; }
+    button {
+        font-family: inherit; font-size: 13px; cursor: pointer;
+        background: #2c2a1b; color: var(--text);
+        border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px;
+    }
+    button:hover { border-color: var(--gold); color: #fff; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    button.primary { background: var(--gold); color: #1a1608; border-color: var(--gold); font-weight: 800; }
+    button.primary:hover { background: #dbb173; }
+    button.danger { color: #f0a095; border-color: #6c3a31; }
+    button.danger:hover { border-color: var(--danger); }
+    .panel { margin: 12px 16px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+    .hidden { display: none !important; }
+    .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; align-items: end; }
+    .settings-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+    input[type=text], input[type=password], select {
+        background: var(--field); color: var(--text); border: 1px solid var(--line);
+        border-radius: 5px; padding: 6px 8px; font-family: inherit; font-size: 13px; width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--gold); }
+    .checkbox-line { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    .statusbar {
+        margin: 10px 16px 0; padding: 8px 12px; font-size: 12px; color: var(--muted);
+        background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; word-break: break-all;
+    }
+    .statusbar.dirty { color: var(--warn); border-color: #6a5320; }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px 0; }
+    .tab { background: #232316; border: 1px solid var(--line); border-bottom: none; border-radius: 8px 8px 0 0; padding: 8px 16px; color: #d6c9ad; font-weight: 700; }
+    .tab.active { background: var(--gold); color: #1a1608; border-color: var(--gold); }
+    .toolbar {
+        display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+        padding: 10px 16px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+        background: #1e1e13;
+    }
+    .sheet-meta { color: var(--muted); font-size: 12px; margin-left: auto; }
+    #editorArea { padding: 12px 16px 40px; max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
+    .row-card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+    .row-card.title-row { border-color: #6b5526; background: #262213; }
+    .row-head { display: flex; align-items: center; justify-content: space-between; padding: 6px 10px; background: #191910; border-bottom: 1px solid var(--line); gap: 8px; }
+    .row-no { color: var(--gold); font-weight: 800; font-size: 12px; }
+    .row-actions { display: flex; gap: 4px; flex-wrap: wrap; }
+    .row-actions button { padding: 3px 8px; font-size: 12px; }
+    .row-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; padding: 10px; align-items: end; }
+    .field { display: flex; flex-direction: column; gap: 3px; color: var(--muted); font-size: 12px; min-width: 0; }
+    .from-master { grid-column: 1 / -1; color: #9fb48c; font-size: 11px; word-break: break-all; }
+    .issue-box { margin: 0 16px; }
+    .issue-box h3 { margin: 0 0 6px; font-size: 13px; }
+    .issue { font-size: 12px; line-height: 1.7; }
+    .issue.error { color: #f39c8e; }
+    .issue.warn { color: var(--warn); }
+    .hint { max-width: 1200px; margin: 0 auto; padding: 0 16px 30px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .hint code { background: #222; padding: 1px 4px; border-radius: 3px; color: #e6d8b8; }
+    .loaderr { margin: 30px 16px; padding: 16px; background: #2a1c18; border: 1px solid #7a3f33; border-radius: 8px; color: #f3b3a8; white-space: pre-wrap; }
+    /* 编辑密码锁：验证通过前不显示、也不加载编辑器内容 */
+    #lockScreen { display: none; }
+    body.locked > :not(#lockScreen) { display: none !important; }
+    body.locked #lockScreen { display: flex; }
+    .lock-screen {
+        position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center;
+        background: radial-gradient(800px 400px at 50% 0%, #2a2818 0%, #12120a 70%); padding: 20px;
+    }
+    .lock-card {
+        width: min(360px, 100%); background: var(--panel); border: 1px solid var(--line);
+        border-top: 3px solid var(--gold); border-radius: 10px; padding: 22px 20px;
+        box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+    }
+    .lock-card h2 { margin: 0 0 4px; color: var(--gold); font-size: 1.1rem; letter-spacing: 0.06em; }
+    .lock-card p { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .lock-card input { margin-bottom: 10px; font-size: 15px; padding: 8px 10px; letter-spacing: 0.15em; }
+    .lock-card button { width: 100%; }
+    .lock-error { min-height: 18px; margin-top: 8px; color: #f39c8e; font-size: 12px; }
+</style>
+</head>
+<body class="locked">
+
+<div id="lockScreen" class="lock-screen">
+    <div class="lock-card">
+        <h2>TaikoNavigation 编辑器</h2>
+        <p>请输入编辑密码才能进入</p>
+        <input id="lockPassword" type="password" autocomplete="off" placeholder="编辑密码">
+        <button id="lockBtn" class="primary" type="button">进入编辑</button>
+        <div id="lockError" class="lock-error"></div>
+    </div>
+</div>
+
+<header class="topbar">
+    <div class="brand">TaikoNavigation <small>编辑器</small></div>
+    <div class="top-actions">
+        <a class="backlink" href="index.html" target="_blank" rel="noopener">打开导航页 ↗</a>
+        <button id="btnSettings" type="button">设置 / Token</button>
+        <button id="btnReload" type="button">重新加载</button>
+        <button id="btnLock" type="button">锁定</button>
+        <button id="btnDownload" type="button">导出 data.xlsx</button>
+        <button id="btnSave" class="primary" type="button">保存到 GitHub</button>
+    </div>
+</header>
+
+<section id="settingsPanel" class="panel hidden">
+    <div class="settings-grid">
+        <label>仓库所有者<input id="cfgOwner" type="text" autocomplete="off"></label>
+        <label>仓库名<input id="cfgRepo" type="text" autocomplete="off"></label>
+        <label>分支<input id="cfgBranch" type="text" autocomplete="off"></label>
+        <label>GitHub Token（fine-grained，Contents: Read and write）<input id="cfgToken" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+        <label class="checkbox-line"><input id="cfgRemember" type="checkbox">在本浏览器记住 Token</label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button id="cfgApply" class="primary" type="button">保存设置</button>
+            <button id="cfgClearToken" type="button">清除 Token</button>
+        </div>
+    </div>
+    <p class="hint" style="padding:8px 0 0; margin:0;">
+        在 GitHub 的 Settings → Developer settings → Personal access tokens → Fine-grained tokens 里新建：
+        Repository access 选 <code>Only select repositories</code> → 本仓库；
+        Permissions → Repository permissions → <code>Contents: Read and write</code>。
+        Token 只保存在你自己的浏览器里，不会写进网页或仓库。
+    </p>
+</section>
+
+<div id="statusBar" class="statusbar">正在加载…</div>
+<div class="tabs" id="sheetTabs"></div>
+<div class="toolbar">
+    <button id="btnAddLink" type="button">＋ 新增链接行</button>
+    <button id="btnAddTitle" type="button">＋ 新增行标题</button>
+    <button id="btnNewSheet" type="button">＋ 新建简略页</button>
+    <button id="btnDelSheet" class="danger" type="button">删除当前页</button>
+    <span class="sheet-meta" id="sheetMeta"></span>
+</div>
+<div id="issueBox" class="issue-box"></div>
+<main id="editorArea"></main>
+<datalist id="iconList"></datalist>
+<datalist id="masterNames"></datalist>
+<footer class="hint">
+    改动完点右上角「保存到 GitHub」，稍等几十秒 GitHub Pages 会自动更新。
+    编辑的是 <code>data.xlsx</code>：完整信息页（如主页）按五列编辑；简略页只写名字和行标题（<code>style</code> 列填 <code>linetitle</code> 就是行标题），链接信息会自动从完整页按名字取。
+    保存会用 SheetJS 重新生成整个工作簿，原表格里的单元格颜色、列宽等格式不会保留（这些不是页面要读的数据）。
+</footer>
+
+<script>
+(function () {
+    'use strict';
+
+    var DEFAULT_CONFIG = { owner: 'DoveonZ', repo: 'TaikoNavigation', branch: 'main' };
+    var CFG_KEY = 'taiko.editor.config.v1';
+    var TOKEN_KEY = 'taiko.editor.token.v1';
+
+    var FIELD_ALIASES = {
+        name: ['name', 'title', '名称', '名字', '站点'],
+        url: ['url', 'link', '链接', '网址', '地址'],
+        desc: ['desc', 'description', '简介', '说明', '备注'],
+        icon: ['icon', '图标'],
+        style: ['style', '样式']
+    };
+
+    var state = {
+        booted: false,
+        owner: DEFAULT_CONFIG.owner,
+        repo: DEFAULT_CONFIG.repo,
+        branch: DEFAULT_CONFIG.branch,
+        token: '',
+        remember: true,
+        sheets: [],
+        active: 0,
+        sha: null,
+        dirty: false,
+        icons: null,
+        introDirs: null,
+        loaded: false,
+        saving: false,
+        sourceLabel: ''
+    };
+
+    function $(id) { return document.getElementById(id); }
+
+    /* ---------- 基础工具 ---------- */
+
+    function cellText(v) { return (v === null || v === undefined) ? '' : String(v); }
+
+    function isLineTitle(v) { return cellText(v).trim().toLowerCase() === 'linetitle'; }
+
+    function mapColumns(headerRow) {
+        var fallback = { name: 0, url: 1, desc: 2, icon: 3, style: 4 };
+        if (!headerRow || !headerRow.length) return fallback;
+        var found = {};
+        headerRow.forEach(function (cell, index) {
+            var text = cellText(cell).trim().toLowerCase();
+            if (!text) return;
+            Object.keys(FIELD_ALIASES).forEach(function (field) {
+                if (found[field] === undefined && FIELD_ALIASES[field].indexOf(text) >= 0) found[field] = index;
+            });
+        });
+        if (found.name === undefined) return fallback;
+        var map = { name: found.name };
+        ['url', 'desc', 'icon', 'style'].forEach(function (field) {
+            map[field] = (found[field] === undefined) ? -1 : found[field];
+        });
+        return map;
+    }
+
+    function bytesToBase64(bytes) {
+        var bin = '';
+        var chunk = 0x8000;
+        for (var i = 0; i < bytes.length; i += chunk) {
+            bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+        }
+        return btoa(bin);
+    }
+
+    function base64ToBytes(b64) {
+        var bin = atob(String(b64).replace(/\s/g, ''));
+        var bytes = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return bytes;
+    }
+
+    function isGitHubPages() { return /\.github\.io$/i.test(location.hostname); }
+
+    /* ---------- 本地配置 / Token ---------- */
+
+    function loadConfig() {
+        try {
+            var cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+            if (cfg.owner) state.owner = cfg.owner;
+            if (cfg.repo) state.repo = cfg.repo;
+            if (cfg.branch) state.branch = cfg.branch;
+            if (typeof cfg.remember === 'boolean') state.remember = cfg.remember;
+        } catch (e) {}
+        try {
+            var local = localStorage.getItem(TOKEN_KEY);
+            var session = sessionStorage.getItem(TOKEN_KEY);
+            if (local) { state.token = local; state.remember = true; }
+            else if (session) { state.token = session; state.remember = false; }
+        } catch (e) {}
+    }
+
+    function persistConfig() {
+        try {
+            localStorage.setItem(CFG_KEY, JSON.stringify({
+                owner: state.owner, repo: state.repo, branch: state.branch, remember: state.remember
+            }));
+        } catch (e) {}
+        try {
+            if (state.remember && state.token) {
+                localStorage.setItem(TOKEN_KEY, state.token);
+                sessionStorage.removeItem(TOKEN_KEY);
+            } else {
+                localStorage.removeItem(TOKEN_KEY);
+                if (state.token) sessionStorage.setItem(TOKEN_KEY, state.token);
+                else sessionStorage.removeItem(TOKEN_KEY);
+            }
+        } catch (e) {}
+    }
+
+    function fillSettings() {
+        $('cfgOwner').value = state.owner;
+        $('cfgRepo').value = state.repo;
+        $('cfgBranch').value = state.branch;
+        $('cfgToken').value = state.token;
+        $('cfgRemember').checked = state.remember;
+    }
+
+    function showSettings(show) { $('settingsPanel').classList.toggle('hidden', !show); }
+
+    function applySettings() {
+        state.owner = $('cfgOwner').value.trim() || DEFAULT_CONFIG.owner;
+        state.repo = $('cfgRepo').value.trim() || DEFAULT_CONFIG.repo;
+        state.branch = $('cfgBranch').value.trim() || DEFAULT_CONFIG.branch;
+        state.token = $('cfgToken').value.trim();
+        state.remember = $('cfgRemember').checked;
+        persistConfig();
+        showSettings(false);
+        updateStatus();
+        boot();
+    }
+
+    /* ---------- xlsx 解析 / 生成 ---------- */
+
+    function parseWorkbook(bytes) {
+        var wb = XLSX.read(bytes, { type: 'array' });
+        return wb.SheetNames.map(function (name) {
+            var ws = wb.Sheets[name];
+            var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+            if (!aoa.length) return { name: name, header: ['name', 'style'], rows: [], columns: mapColumns(['name', 'style']) };
+            var cols = 0;
+            aoa.forEach(function (r) { if (r.length > cols) cols = r.length; });
+            var header = aoa[0].slice();
+            while (header.length < cols) header.push('');
+            var rows = aoa.slice(1).map(function (r) {
+                var out = r.slice();
+                while (out.length < cols) out.push('');
+                return out;
+            });
+            return { name: name, header: header, rows: rows, columns: mapColumns(header) };
+        });
+    }
+
+    function sanitizeRow(sheet, row) {
+        var cols = sheet.columns;
+        var r = row.slice();
+        var title = cols.style >= 0 && isLineTitle(r[cols.style]);
+        if (cols.name >= 0) r[cols.name] = cellText(r[cols.name]).trim();
+        if (cols.url >= 0) r[cols.url] = cellText(r[cols.url]).trim();
+        if (cols.desc >= 0) r[cols.desc] = cellText(r[cols.desc]);
+        if (cols.icon >= 0) r[cols.icon] = cellText(r[cols.icon]).trim();
+        if (cols.style >= 0) {
+            if (title) r[cols.style] = 'linetitle';
+            else if (cols.url >= 0) {
+                var n = parseInt(r[cols.style], 10);
+                r[cols.style] = isNaN(n) ? '' : n;
+            } else {
+                r[cols.style] = '';
+            }
+        }
+        return r.map(function (v) { return (v === '' || v === undefined) ? null : v; });
+    }
+
+    function buildWorkbook() {
+        var wb = XLSX.utils.book_new();
+        state.sheets.forEach(function (sheet) {
+            var aoa = [sheet.header.slice()];
+            sheet.rows.forEach(function (row) { aoa.push(sanitizeRow(sheet, row)); });
+            var ws = XLSX.utils.aoa_to_sheet(aoa);
+            XLSX.utils.book_append_sheet(wb, ws, sheet.name);
+        });
+        return wb;
+    }
+
+    function workbookBytes() {
+        return new Uint8Array(XLSX.write(buildWorkbook(), { type: 'array', bookType: 'xlsx' }));
+    }
+
+    /* ---------- 校验 ---------- */
+
+    function buildMasterIndex() {
+        var map = {};
+        state.sheets.forEach(function (sheet) {
+            var cols = sheet.columns;
+            if (cols.url < 0) return;
+            sheet.rows.forEach(function (row) {
+                var name = cellText(row[cols.name]).trim();
+                var url = cellText(row[cols.url]).trim();
+                if (!name || !url) return;
+                if (!map[name]) map[name] = { url: url, sheet: sheet.name };
+            });
+        });
+        return map;
+    }
+
+    function validate() {
+        var errors = [];
+        var warnings = [];
+        var master = buildMasterIndex();
+        state.sheets.forEach(function (sheet) {
+            var cols = sheet.columns;
+            var seen = {};
+            sheet.rows.forEach(function (row, i) {
+                var where = sheet.name + ' 第 ' + (i + 2) + ' 行';
+                var name = cellText(row[cols.name]).trim();
+                var styleText = cols.style >= 0 ? cellText(row[cols.style]) : '';
+                var title = isLineTitle(styleText);
+                if (!name && !title && !(cols.url >= 0 && cellText(row[cols.url]).trim())) return;
+                if (title) {
+                    if (!name) errors.push(where + '：行标题不能为空');
+                    return;
+                }
+                if (!name) errors.push(where + '：名称为空');
+                if (cols.url >= 0) {
+                    var url = cellText(row[cols.url]).trim();
+                    if (!url) errors.push(where + '：网址为空');
+                    else if (!/^https?:\/\//i.test(url)) warnings.push(where + '：网址不是以 http(s):// 开头');
+                    if (name && seen[name]) warnings.push(where + '：与前面重名（' + name + '）');
+                    seen[name] = true;
+                    var n = parseInt(styleText, 10);
+                    if (isNaN(n) || n < 1 || n > 6) errors.push(where + '：底板样式必须是 1~6 的整数');
+                    var icon = cellText(row[cols.icon]).trim();
+                    if (!icon) warnings.push(where + '：图标文件名为空');
+                    else if (state.icons && !state.icons[icon]) warnings.push(where + '：图标 img/icon/' + icon + ' 不存在');
+                    if (state.introDirs && name && !state.introDirs[name]) warnings.push(where + '：img/intro/ 下没有同名文件夹（没有预览图）');
+                } else if (name && !master[name]) {
+                    warnings.push(where + '：主页里没有同名条目，页面上会显示暗置底板');
+                }
+            });
+        });
+        return { errors: errors, warnings: warnings };
+    }
+
+    /* ---------- GitHub API ---------- */
+
+    function ghHeaders(extra) {
+        var headers = { 'Accept': 'application/vnd.github+json' };
+        if (state.token) headers['Authorization'] = 'Bearer ' + state.token;
+        if (extra) Object.keys(extra).forEach(function (k) { headers[k] = extra[k]; });
+        return headers;
+    }
+
+    function ghJson(path, options) {
+        var url = 'https://api.github.com/repos/' + state.owner + '/' + state.repo + path;
+        var opts = options || {};
+        opts.headers = ghHeaders(opts.headers);
+        if (!opts.cache) opts.cache = 'no-store';
+        return fetch(url, opts).then(function (res) {
+            return res.text().then(function (text) {
+                var data = null;
+                try { data = text ? JSON.parse(text) : null; } catch (e) {}
+                if (!res.ok) {
+                    var msg = data && data.message ? data.message : ('HTTP ' + res.status);
+                    var err = new Error(msg);
+                    err.status = res.status;
+                    err.data = data;
+                    throw err;
+                }
+                return data;
+            });
+        });
+    }
+
+    function ghGetFile() {
+        return ghJson('/contents/data.xlsx?ref=' + encodeURIComponent(state.branch)).then(function (data) {
+            var b64 = String(data.content || '').replace(/\s/g, '');
+            if (!b64) throw new Error('GitHub 没有返回 data.xlsx 的内容（可能文件过大）');
+            return { sha: data.sha, bytes: base64ToBytes(b64) };
+        });
+    }
+
+    function loadDir(path, onlyType) {
+        return ghJson('/contents/' + path + '?ref=' + encodeURIComponent(state.branch)).then(function (arr) {
+            if (!Array.isArray(arr)) return null;
+            var map = {};
+            arr.forEach(function (item) {
+                if (!item || !item.name) return;
+                if (onlyType && item.type && item.type !== onlyType) return;
+                map[item.name] = true;
+            });
+            return map;
+        }).catch(function () { return null; });
+    }
+
+    function loadResources() {
+        Promise.all([loadDir('img/icon', 'file'), loadDir('img/intro', 'dir')]).then(function (res) {
+            state.icons = res[0];
+            state.introDirs = res[1];
+            refreshDatalists();
+            if (state.loaded) renderSheet();
+        });
+    }
+
+    /* ---------- 加载 ---------- */
+
+    function loadFromLocal() {
+        return fetch('data.xlsx', { cache: 'no-store' }).then(function (res) {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.arrayBuffer();
+        }).then(function (buf) {
+            state.sheets = parseWorkbook(new Uint8Array(buf));
+            state.sourceLabel = '本地 data.xlsx';
+            state.sha = null;
+            state.dirty = false;
+            return ghGetFile().then(function (info) {
+                state.sha = info.sha;
+                updateStatus();
+            }).catch(function () {});
+        });
+    }
+
+    function loadFromGitHub() {
+        return ghGetFile().then(function (info) {
+            state.sheets = parseWorkbook(info.bytes);
+            state.sha = info.sha;
+            state.sourceLabel = 'GitHub ' + state.owner + '/' + state.repo + ' @ ' + state.branch;
+            state.dirty = false;
+        });
+    }
+
+    function showLoadError(err) {
+        var box = document.createElement('div');
+        box.className = 'loaderr';
+        box.textContent = '加载失败：' + (err && err.message ? err.message : err) + '\n\n请确认 data.xlsx 与本页面在同一目录；如果是在线打开，还要确认浏览器能访问 api.github.com。';
+        $('editorArea').innerHTML = '';
+        $('editorArea').appendChild(box);
+        $('statusBar').textContent = '加载失败';
+    }
+
+    function boot() {
+        var load;
+        if (isGitHubPages()) {
+            load = loadFromGitHub().catch(function () { return loadFromLocal(); });
+        } else {
+            load = loadFromLocal().catch(function () { return loadFromGitHub(); });
+        }
+        return load.then(function () {
+            state.loaded = true;
+            state.dirty = false;
+            renderAll();
+            loadResources();
+        }).catch(function (err) {
+            showLoadError(err);
+        });
+    }
+
+    /* ---------- 渲染 ---------- */
+
+    function updateStatus() {
+        var bits = [];
+        if (state.sourceLabel) bits.push('数据源：' + state.sourceLabel);
+        bits.push(state.token ? 'Token：已填' : 'Token：未填');
+        if (state.sha) bits.push('sha：' + state.sha.slice(0, 7));
+        bits.push(state.saving ? '正在保存…' : (state.dirty ? '● 有未保存修改' : '已同步'));
+        $('statusBar').textContent = bits.join('  ｜  ');
+        $('statusBar').className = 'statusbar' + (state.dirty ? ' dirty' : '');
+    }
+
+    function renderTabs() {
+        var wrap = $('sheetTabs');
+        wrap.innerHTML = '';
+        state.sheets.forEach(function (sheet, i) {
+            var b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'tab' + (i === state.active ? ' active' : '');
+            b.textContent = sheet.name;
+            b.addEventListener('click', function () { state.active = i; renderAll(); });
+            wrap.appendChild(b);
+        });
+    }
+
+    function refreshDatalists() {
+        var iconList = $('iconList');
+        iconList.innerHTML = '';
+        if (state.icons) {
+            Object.keys(state.icons).sort().forEach(function (n) {
+                var o = document.createElement('option');
+                o.value = n;
+                iconList.appendChild(o);
+            });
+        }
+        var masterNames = $('masterNames');
+        masterNames.innerHTML = '';
+        Object.keys(buildMasterIndex()).sort().forEach(function (n) {
+            var o = document.createElement('option');
+            o.value = n;
+            masterNames.appendChild(o);
+        });
+    }
+
+    function fieldWrap(labelText) {
+        var w = document.createElement('label');
+        w.className = 'field';
+        var s = document.createElement('span');
+        s.textContent = labelText;
+        w.appendChild(s);
+        return w;
+    }
+
+    function makeButton(label, cls, onClick) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls || '';
+        b.textContent = label;
+        b.addEventListener('click', onClick);
+        return b;
+    }
+
+    function rowKind(sheet, row) {
+        return (sheet.columns.style >= 0 && isLineTitle(row[sheet.columns.style])) ? 'title' : 'link';
+    }
+
+    function markDirty() {
+        state.dirty = true;
+        updateStatus();
+    }
+
+    function moveRow(index, delta) {
+        var sheet = state.sheets[state.active];
+        var j = index + delta;
+        if (j < 0 || j >= sheet.rows.length) return;
+        var tmp = sheet.rows[index];
+        sheet.rows[index] = sheet.rows[j];
+        sheet.rows[j] = tmp;
+        markDirty();
+        renderSheet();
+    }
+
+    function renderSheet() {
+        var area = $('editorArea');
+        area.innerHTML = '';
+        var sheet = state.sheets[state.active];
+        if (!sheet) { $('sheetMeta').textContent = ''; return; }
+        var cols = sheet.columns;
+        var full = cols.url >= 0;
+        $('sheetMeta').textContent = sheet.name + ' ｜ ' + sheet.rows.length + ' 行' +
+            (full ? ' ｜ 完整信息页' : ' ｜ 简略页（只写名字，其余从完整页取）');
+
+        sheet.rows.forEach(function (row, index) {
+            var kind = rowKind(sheet, row);
+            var card = document.createElement('div');
+            card.className = 'row-card' + (kind === 'title' ? ' title-row' : '');
+
+            var head = document.createElement('div');
+            head.className = 'row-head';
+            var no = document.createElement('span');
+            no.className = 'row-no';
+            no.textContent = (index + 2) + (kind === 'title' ? ' · 行标题' : '');
+            head.appendChild(no);
+            var acts = document.createElement('span');
+            acts.className = 'row-actions';
+            acts.appendChild(makeButton('↑ 上移', '', function () { moveRow(index, -1); }));
+            acts.appendChild(makeButton('↓ 下移', '', function () { moveRow(index, 1); }));
+            acts.appendChild(makeButton('删除', 'danger', function () {
+                var nm = cellText(row[cols.name]).trim();
+                if (nm && !window.confirm('删除第 ' + (index + 2) + ' 行「' + nm + '」？')) return;
+                sheet.rows.splice(index, 1);
+                markDirty();
+                renderSheet();
+            }));
+            head.appendChild(acts);
+            card.appendChild(head);
+
+            var fields = document.createElement('div');
+            fields.className = 'row-fields';
+
+            var nameWrap = fieldWrap('名称');
+            var nameInput = document.createElement('input');
+            nameInput.type = 'text';
+            nameInput.value = cellText(row[cols.name]);
+            if (!full) nameInput.setAttribute('list', 'masterNames');
+            nameInput.addEventListener('input', function () {
+                row[cols.name] = nameInput.value;
+                markDirty();
+            });
+            nameWrap.appendChild(nameInput);
+            fields.appendChild(nameWrap);
+
+            if (full) {
+                var urlWrap = fieldWrap('网址');
+                var urlInput = document.createElement('input');
+                urlInput.type = 'text';
+                urlInput.value = cellText(row[cols.url]);
+                urlInput.addEventListener('input', function () { row[cols.url] = urlInput.value; markDirty(); });
+                urlWrap.appendChild(urlInput);
+                fields.appendChild(urlWrap);
+
+                var descWrap = fieldWrap('简介');
+                var descInput = document.createElement('input');
+                descInput.type = 'text';
+                descInput.value = cellText(row[cols.desc]);
+                descInput.addEventListener('input', function () { row[cols.desc] = descInput.value; markDirty(); });
+                descWrap.appendChild(descInput);
+                fields.appendChild(descWrap);
+
+                var iconWrap = fieldWrap('图标（img/icon/ 下文件名）');
+                var iconInput = document.createElement('input');
+                iconInput.type = 'text';
+                iconInput.value = cellText(row[cols.icon]);
+                iconInput.setAttribute('list', 'iconList');
+                iconInput.addEventListener('input', function () { row[cols.icon] = iconInput.value; markDirty(); });
+                iconWrap.appendChild(iconInput);
+                fields.appendChild(iconWrap);
+
+                var styleWrap = fieldWrap('底板样式');
+                var styleSelect = document.createElement('select');
+                for (var s = 1; s <= 6; s++) {
+                    var opt = document.createElement('option');
+                    opt.value = String(s);
+                    opt.textContent = '样式 ' + s;
+                    styleSelect.appendChild(opt);
+                }
+                if (kind === 'title') {
+                    var optTitle = document.createElement('option');
+                    optTitle.value = 'linetitle';
+                    optTitle.textContent = '行标题';
+                    styleSelect.appendChild(optTitle);
+                    styleSelect.value = 'linetitle';
+                } else {
+                    styleSelect.value = String(parseInt(row[cols.style], 10) || 1);
+                }
+                styleSelect.addEventListener('change', function () {
+                    row[cols.style] = styleSelect.value;
+                    markDirty();
+                    renderSheet();
+                });
+                styleWrap.appendChild(styleSelect);
+                fields.appendChild(styleWrap);
+            } else {
+                var typeWrap = fieldWrap('类型');
+                var typeSelect = document.createElement('select');
+                var oLink = document.createElement('option');
+                oLink.value = 'link';
+                oLink.textContent = '链接行';
+                var oTitle = document.createElement('option');
+                oTitle.value = 'title';
+                oTitle.textContent = '行标题';
+                typeSelect.appendChild(oLink);
+                typeSelect.appendChild(oTitle);
+                typeSelect.value = kind;
+                typeSelect.addEventListener('change', function () {
+                    row[cols.style] = (typeSelect.value === 'title') ? 'linetitle' : '';
+                    markDirty();
+                    renderSheet();
+                });
+                typeWrap.appendChild(typeSelect);
+                fields.appendChild(typeWrap);
+
+                if (kind === 'link') {
+                    var master = buildMasterIndex()[cellText(row[cols.name]).trim()];
+                    if (master) {
+                        var info = document.createElement('span');
+                        info.className = 'from-master';
+                        info.textContent = '取自完整页：' + master.url;
+                        fields.appendChild(info);
+                    }
+                }
+            }
+
+            card.appendChild(fields);
+            area.appendChild(card);
+        });
+    }
+
+    function renderAll() {
+        renderTabs();
+        refreshDatalists();
+        renderSheet();
+        updateStatus();
+    }
+
+    /* ---------- 行操作 ---------- */
+
+    function addRow(kind) {
+        var sheet = state.sheets[state.active];
+        if (!sheet) return;
+        var cols = sheet.columns;
+        var row = new Array(sheet.header.length).fill('');
+        if (kind === 'title') {
+            row[cols.name >= 0 ? cols.name : 0] = '新标题';
+            if (cols.style >= 0) row[cols.style] = 'linetitle';
+        } else {
+            row[cols.name >= 0 ? cols.name : 0] = '';
+            if (cols.style >= 0) row[cols.style] = (cols.url >= 0) ? '1' : '';
+        }
+        sheet.rows.push(row);
+        markDirty();
+        renderSheet();
+    }
+
+    function newSheet() {
+        var name = window.prompt('新工作表的名称（会显示为页面顶部的标签）');
+        if (name === null) return;
+        name = name.trim();
+        if (!name) return;
+        if (state.sheets.some(function (s) { return s.name === name; })) { window.alert('已存在同名工作表'); return; }
+        var header = ['name', 'style'];
+        state.sheets.push({ name: name, header: header, rows: [], columns: mapColumns(header) });
+        state.active = state.sheets.length - 1;
+        markDirty();
+        renderAll();
+    }
+
+    function deleteSheet() {
+        var sheet = state.sheets[state.active];
+        if (!sheet) return;
+        if (state.sheets.length <= 1) { window.alert('至少要保留一个工作表'); return; }
+        var msg = '删除工作表「' + sheet.name + '」及其 ' + sheet.rows.length + ' 行？';
+        if (sheet.columns.url >= 0) msg += '\n（这是完整信息页，分支页的名字都靠它补全）';
+        if (!window.confirm(msg)) return;
+        state.sheets.splice(state.active, 1);
+        state.active = Math.max(0, state.active - 1);
+        markDirty();
+        renderAll();
+    }
+
+    /* ---------- 保存 ---------- */
+
+    function renderIssues(v) {
+        var box = $('issueBox');
+        box.innerHTML = '';
+        if (!v.errors.length && !v.warnings.length) return;
+        var panel = document.createElement('div');
+        panel.className = 'panel';
+        var lines = [];
+        v.errors.forEach(function (e) { lines.push('<div class="issue error">✕ ' + escapeText(e) + '</div>'); });
+        v.warnings.forEach(function (w) { lines.push('<div class="issue warn">! ' + escapeText(w) + '</div>'); });
+        panel.innerHTML = lines.join('');
+        box.appendChild(panel);
+    }
+
+    function escapeText(s) {
+        return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function doSave() {
+        if (state.saving) return;
+        if (!state.token) {
+            showSettings(true);
+            window.alert('请先在「设置 / Token」里填入 GitHub Token，才能直接提交到仓库。\n也可以先用「导出 data.xlsx」把修改下载下来手动上传。');
+            return;
+        }
+        var v = validate();
+        renderIssues(v);
+        if (v.errors.length) {
+            window.alert('还有 ' + v.errors.length + ' 处需要修正：\n\n' + v.errors.slice(0, 12).join('\n') + (v.errors.length > 12 ? '\n…' : ''));
+            return;
+        }
+        if (v.warnings.length) {
+            if (!window.confirm('有 ' + v.warnings.length + ' 条提醒：\n\n' + v.warnings.slice(0, 12).join('\n') +
+                (v.warnings.length > 12 ? '\n…' : '') + '\n\n仍要保存吗？')) return;
+        }
+        var message = window.prompt('提交说明', '更新 data.xlsx（网页编辑器）');
+        if (message === null) return;
+        state.saving = true;
+        updateStatus();
+        var p = state.sha ? Promise.resolve() : ghGetFile().then(function (info) { state.sha = info.sha; });
+        p.then(function () {
+            var bytes = workbookBytes();
+            return ghJson('/contents/data.xlsx', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    message: message || '更新 data.xlsx',
+                    content: bytesToBase64(bytes),
+                    branch: state.branch,
+                    sha: state.sha
+                })
+            });
+        }).then(function (res) {
+            state.sha = res && res.content ? res.content.sha : state.sha;
+            state.dirty = false;
+            var commitUrl = res && res.commit && res.commit.html_url ? res.commit.html_url : '';
+            window.alert('已提交到 GitHub。\n' + (commitUrl ? commitUrl + '\n' : '') + 'GitHub Pages 一般几十秒后自动更新。');
+        }).catch(function (err) {
+            if (err.status === 409) {
+                window.alert('提交失败：仓库里的 data.xlsx 已被别处更新（sha 变了）。\n请点「重新加载」获取最新内容后再改，或先导出你的修改。');
+            } else {
+                window.alert('提交失败：' + err.message +
+                    (err.status === 403 ? '\n检查 Token 是否对该仓库有 Contents: Read and write 权限。' : ''));
+            }
+        }).then(function () {
+            state.saving = false;
+            updateStatus();
+        });
+    }
+
+    function downloadXlsx() {
+        var bytes = workbookBytes();
+        var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'data.xlsx';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }
+
+    function reloadPrimary() {
+        if (state.dirty && !window.confirm('有未保存的修改，重新加载会丢弃它们，继续吗？')) return;
+        var p = isGitHubPages() ? loadFromGitHub().catch(loadFromLocal) : loadFromLocal().catch(loadFromGitHub);
+        p.then(function () {
+            state.loaded = true;
+            state.dirty = false;
+            renderAll();
+            loadResources();
+        }).catch(function (err) { window.alert('重新加载失败：' + err.message); });
+    }
+
+    /* ---------- 事件绑定 / 启动 ---------- */
+
+    /* ---------- 编辑密码锁（纯前端） ----------
+       密码写死在页面里，只能挡住随手打开 editor.html 的人；真正防止改数据靠的是
+       GitHub Token（Token 只存在编辑者自己的浏览器里）。要强安全得用后端鉴权。 */
+    var EDIT_PASSWORD = '0982293342';
+    var UNLOCK_KEY = 'taiko.editor.unlocked.v1';
+
+    function unlockEditor() {
+        document.body.classList.remove('locked');
+        if (!state.booted) {
+            state.booted = true;
+            boot();
+        }
+    }
+
+    function tryUnlock() {
+        var input = $('lockPassword');
+        if (input.value === EDIT_PASSWORD) {
+            try { sessionStorage.setItem(UNLOCK_KEY, '1'); } catch (e) {}
+            $('lockError').textContent = '';
+            input.value = '';
+            unlockEditor();
+        } else {
+            $('lockError').textContent = '密码不对，再试一次';
+            input.select();
+        }
+    }
+
+    function initGate() {
+        var unlocked = false;
+        try { unlocked = sessionStorage.getItem(UNLOCK_KEY) === '1'; } catch (e) {}
+        if (unlocked) {
+            unlockEditor();
+            return;
+        }
+        document.body.classList.add('locked');
+        $('lockBtn').addEventListener('click', tryUnlock);
+        $('lockPassword').addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') tryUnlock();
+        });
+        setTimeout(function () { $('lockPassword').focus(); }, 0);
+    }
+
+    function lockEditor() {
+        try { sessionStorage.removeItem(UNLOCK_KEY); } catch (e) {}
+        location.reload();
+    }
+
+    function bindEvents() {
+        $('btnSettings').addEventListener('click', function () {
+            showSettings($('settingsPanel').classList.contains('hidden'));
+        });
+        $('btnReload').addEventListener('click', reloadPrimary);
+        $('btnDownload').addEventListener('click', downloadXlsx);
+        $('btnSave').addEventListener('click', doSave);
+        $('btnLock').addEventListener('click', lockEditor);
+        $('btnAddLink').addEventListener('click', function () { addRow('link'); });
+        $('btnAddTitle').addEventListener('click', function () { addRow('title'); });
+        $('btnNewSheet').addEventListener('click', newSheet);
+        $('btnDelSheet').addEventListener('click', deleteSheet);
+        $('cfgApply').addEventListener('click', applySettings);
+        $('cfgClearToken').addEventListener('click', function () {
+            state.token = '';
+            $('cfgToken').value = '';
+            persistConfig();
+            updateStatus();
+        });
+        window.addEventListener('beforeunload', function (e) {
+            if (state.dirty) { e.preventDefault(); e.returnValue = ''; }
+        });
+    }
+
+    loadConfig();
+    fillSettings();
+    bindEvents();
+    updateStatus();
+    initGate();
+})();
+</script>
+</body>
+</html>

@@ -5,7 +5,8 @@
 ## 目录结构
 
 ```
-index.html            唯一一个源文件（结构、样式、脚本都在里面）
+index.html            导航页（结构、样式、脚本都在里面）
+editor.html           在线编辑器：改 data.xlsx 并提交到 GitHub
 data.xlsx             所有网站数据；一个工作表 = 一个页面标签
 img/
   Panel.png           面板外框（九宫格拉伸）
@@ -83,6 +84,32 @@ python -m http.server 8000
 - 仓库里只应包含 `index.html`、`data.xlsx`、`img/`、`font/`、`vendor/`、`tools/`
   和本说明；`.gitignore` 已挡掉 Excel 锁文件与本地调试产物。
 - 全部资源都是相对路径，放在仓库根目录即可，无需额外配置。
+
+## 在线编辑 data.xlsx（editor.html）
+
+在浏览器里直接维护 `data.xlsx`，不用装 Excel：
+
+- 打开站点地址下的 `editor.html`（GitHub Pages 一般是
+  `https://<用户名>.github.io/TaikoNavigation/editor.html`），或本地起服务器后访问
+  `http://127.0.0.1:8000/editor.html`。
+- 打开后要先输入**编辑密码**才能进入；同一标签页内解锁状态保留，点右上角「锁定」可立即退回锁屏。
+  密码写在这个静态页面的脚本里（`editor.html` 里的 `EDIT_PASSWORD` 常量，要改密码就改它），
+  只能挡住随手打开 `editor.html` 的人，不是真正的权限控制；
+  真正防止别人改数据靠的是下面的 GitHub Token（只在编辑者自己的浏览器里）。
+- 第一次点右上角「设置 / Token」，填一个 GitHub **fine-grained token**：
+  - Repository access 选 `Only select repositories` → `DoveonZ/TaikoNavigation`；
+  - Permissions → Repository permissions → `Contents: Read and write`。
+  - 勾「在本浏览器记住 Token」会存到 `localStorage`（不勾只存在当前标签页）；
+    共用的电脑用完建议点「清除 Token」。
+- 页面上可以增删链接行、上移/下移、改名称/网址/简介/图标/底板样式；
+  「+ 新增行标题」会写一行 `style = linetitle` 的行标题。简略页（如自制谱专区）
+  只填名字，名字可从主页的完整记录里选；也可以「+ 新建简略页」加新的页面标签。
+- 点「保存到 GitHub」会通过 GitHub Contents API 把新的 `data.xlsx` 提交到当前分支
+  （默认 `main`），GitHub Pages 一般几十秒后自动更新。保存前会校验空名字/空网址/
+  样式 1~6，并提醒主页重名、图标文件不存在、`img/intro/` 下缺同名文件夹、
+  简略页名字在主页找不到等问题。
+- 也可以「导出 data.xlsx」下载修改结果自己上传。保存时用 SheetJS 重新生成工作簿，
+  原 xlsx 里的单元格填充色、列宽等格式不会保留（页面本来也不读这些）。
 
 ## 调试
 
