@@ -12,7 +12,14 @@
       ],
       "rows": [
         [
-          "太鼓之达人官方",
+          "太鼓之达人",
+          "https://taiko-ch.net/index.php",
+          "",
+          "0.webp",
+          1
+        ],
+        [
+          "太鼓之达人bilibili",
           "https://space.bilibili.com/3493292593383796",
           "太鼓之达人官方Bilibili账号",
           "0.png",
@@ -75,8 +82,8 @@
           1
         ],
         [
-          "OurtaikoWiki",
-          "https://wiki.ourtaiko.org/songs",
+          "Ourtaiko",
+          "https://net.ourtaiko.org/official/",
           "国内玩家开发的成绩评分系统及谱面查询",
           "OurTaiko.ico",
           2
