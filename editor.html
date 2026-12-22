@@ -4,9 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TaikoNavigation 编辑器</title>
-<script src="vendor/xlsx.full.min.js"></script>
-<!-- 主页的样式在运行时从 index.html 里取出来注入这里，编辑器里的图板/标题条/名字栏
-     就和 https://taiko.donders.work 保持一模一样（所见即所得）。 -->
+<!-- 数据源是 data.json（直接 JSON.parse 读）；主页的样式在运行时从 index.html 里取出来注入这里，
+     编辑器里的图板/标题条/名字栏就和 https://taiko.donders.work 保持一模一样（所见即所得）。 -->
 <style id="siteStyle"></style>
 <style id="editorStyle">
     :root {
@@ -188,7 +187,7 @@
         <button id="btnSettings" class="ed-btn" type="button">设置 / Token</button>
         <button id="btnReload" class="ed-btn" type="button">重新加载</button>
         <button id="btnLock" class="ed-btn" type="button">锁定</button>
-        <button id="btnDownload" class="ed-btn" type="button">导出 data.xlsx</button>
+        <button id="btnDownload" class="ed-btn" type="button">导出 data.json</button>
         <button id="btnSave" class="ed-btn ed-primary" type="button">保存到 GitHub</button>
     </div>
     <div id="statusBar" class="ed-status">正在加载…</div>
@@ -270,10 +269,12 @@
         url: ['url', 'link', '链接', '网址', '地址'],
         desc: ['desc', 'description', '简介', '说明', '备注'],
         icon: ['icon', '图标'],
-        style: ['style', '样式']
+        style: ['style', '样式'],
+        /* 别称：只改当前页（通常是分支页）显示的名字，站点信息仍按 name 从完整页取 */
+        alias: ['alias', '别名', '别称', '显示名']
     };
 
-    /* 底板样式 1~6 的中文名（只改编辑器里的显示名，xlsx 里仍存 1~6） */
+    /* 底板样式 1~6 的中文名（只改编辑器里的显示名，data.json 里仍存 1~6） */
     var STYLE_NAMES = { 1: '资讯', 2: '查分', 3: '资源', 4: '工具', 5: 'bot', 6: '店铺' };
     /* 空的 1x1 透明图，占位用，避免显示破图 */
     var BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
@@ -314,7 +315,7 @@
     function isLineTitle(v) { return cellText(v).trim().toLowerCase() === 'linetitle'; }
 
     function mapColumns(headerRow) {
-        var fallback = { name: 0, url: 1, desc: 2, icon: 3, style: 4 };
+        var fallback = { name: 0, url: 1, desc: 2, icon: 3, style: 4, alias: -1 };
         if (!headerRow || !headerRow.length) return fallback;
         var found = {};
         headerRow.forEach(function (cell, index) {
@@ -326,7 +327,7 @@
         });
         if (found.name === undefined) return fallback;
         var map = { name: found.name };
-        ['url', 'desc', 'icon', 'style'].forEach(function (field) {
+        ['url', 'desc', 'icon', 'style', 'alias'].forEach(function (field) {
             map[field] = (found[field] === undefined) ? -1 : found[field];
         });
         return map;
@@ -650,24 +651,26 @@
         boot();
     }
 
-    /* ---------- xlsx 解析 / 生成 ---------- */
+    /* ---------- data.json 解析 / 生成 ---------- */
 
-    function parseWorkbook(bytes) {
-        var wb = XLSX.read(bytes, { type: 'array' });
-        return wb.SheetNames.map(function (name) {
-            var ws = wb.Sheets[name];
-            var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
-            if (!aoa.length) return { name: name, header: ['name', 'style'], rows: [], columns: mapColumns(['name', 'style']) };
-            var cols = 0;
-            aoa.forEach(function (r) { if (r.length > cols) cols = r.length; });
-            var header = aoa[0].slice();
-            while (header.length < cols) header.push('');
-            var rows = aoa.slice(1).map(function (r) {
-                var out = r.slice();
-                while (out.length < cols) out.push('');
-                return out;
+    function parseDataJson(text) {
+        var data = JSON.parse(text);
+        var pages = Array.isArray(data) ? data : ((data && data.pages) || []);
+        return pages.map(function (page) {
+            var header = (page && Array.isArray(page.header))
+                ? page.header.map(function (v) { return cellText(v); })
+                : ['name', 'style'];
+            var rows = ((page && Array.isArray(page.rows)) ? page.rows : []).map(function (r) {
+                return Array.isArray(r) ? r.slice() : [];
             });
-            return { name: name, header: header, rows: rows, columns: mapColumns(header) };
+            var cols = header.length;
+            rows.forEach(function (r) { if (r.length > cols) cols = r.length; });
+            while (header.length < cols) header.push('');
+            rows.forEach(function (r) { while (r.length < cols) r.push(''); });
+            return {
+                name: (page && page.name) ? String(page.name) : '未命名页面',
+                header: header, rows: rows, columns: mapColumns(header)
+            };
         });
     }
 
@@ -679,6 +682,7 @@
         if (cols.url >= 0) r[cols.url] = cellText(r[cols.url]).trim();
         if (cols.desc >= 0) r[cols.desc] = cellText(r[cols.desc]);
         if (cols.icon >= 0) r[cols.icon] = cellText(r[cols.icon]).trim();
+        if (cols.alias >= 0) r[cols.alias] = cellText(r[cols.alias]).trim();
         if (cols.style >= 0) {
             if (title) r[cols.style] = 'linetitle';
             else if (cols.url >= 0) {
@@ -691,19 +695,26 @@
         return r.map(function (v) { return (v === '' || v === undefined) ? null : v; });
     }
 
-    function buildWorkbook() {
-        var wb = XLSX.utils.book_new();
-        state.sheets.forEach(function (sheet) {
-            var aoa = [sheet.header.slice()];
-            sheet.rows.forEach(function (row) { aoa.push(sanitizeRow(sheet, row)); });
-            var ws = XLSX.utils.aoa_to_sheet(aoa);
-            XLSX.utils.book_append_sheet(wb, ws, sheet.name);
+    function serializeData() {
+        var pages = state.sheets.map(function (sheet) {
+            return {
+                name: sheet.name,
+                header: sheet.header.slice(),
+                rows: sheet.rows.map(function (row) {
+                    var clean = sanitizeRow(sheet, row);
+                    return clean.map(function (v) { return v === null ? '' : v; });
+                })
+            };
         });
-        return wb;
+        return JSON.stringify({ version: 1, pages: pages }, null, 2) + '\n';
     }
 
-    function workbookBytes() {
-        return new Uint8Array(XLSX.write(buildWorkbook(), { type: 'array', bookType: 'xlsx' }));
+    function utf8ToBase64(text) {
+        return bytesToBase64(new TextEncoder().encode(text));
+    }
+
+    function base64ToText(b64) {
+        return new TextDecoder('utf-8').decode(base64ToBytes(b64));
     }
 
     /* ---------- 校验 / 主表索引 ---------- */
@@ -800,10 +811,10 @@
     }
 
     function ghGetFile() {
-        return ghJson('/contents/data.xlsx?ref=' + encodeURIComponent(state.branch)).then(function (data) {
+        return ghJson('/contents/data.json?ref=' + encodeURIComponent(state.branch)).then(function (data) {
             var b64 = String(data.content || '').replace(/\s/g, '');
-            if (!b64) throw new Error('GitHub 没有返回 data.xlsx 的内容（可能文件过大）');
-            return { sha: data.sha, bytes: base64ToBytes(b64) };
+            if (!b64) throw new Error('GitHub 没有返回 data.json 的内容（可能文件过大）');
+            return { sha: data.sha, text: base64ToText(b64) };
         });
     }
 
@@ -832,12 +843,12 @@
     /* ---------- 加载 ---------- */
 
     function loadFromLocal() {
-        return fetch('data.xlsx', { cache: 'no-store' }).then(function (res) {
+        return fetch('data.json', { cache: 'no-store' }).then(function (res) {
             if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.arrayBuffer();
-        }).then(function (buf) {
-            state.sheets = parseWorkbook(new Uint8Array(buf));
-            state.sourceLabel = '本地 data.xlsx';
+            return res.text();
+        }).then(function (text) {
+            state.sheets = parseDataJson(text);
+            state.sourceLabel = '本地 data.json';
             state.sha = null;
             state.dirty = false;
             return ghGetFile().then(function (info) {
@@ -849,7 +860,7 @@
 
     function loadFromGitHub() {
         return ghGetFile().then(function (info) {
-            state.sheets = parseWorkbook(info.bytes);
+            state.sheets = parseDataJson(info.text);
             state.sha = info.sha;
             state.sourceLabel = 'GitHub ' + state.owner + '/' + state.repo + ' @ ' + state.branch;
             state.dirty = false;
@@ -860,7 +871,7 @@
         var box = document.createElement('div');
         box.className = 'ed-loaderr';
         box.textContent = '加载失败：' + (err && err.message ? err.message : err) +
-            '\n\n请确认 data.xlsx 与 index.html 位于同一目录；如果是在线打开，还要确认浏览器能访问 api.github.com。';
+            '\n\n请确认 data.json 与 index.html 位于同一目录；如果是在线打开，还要确认浏览器能访问 api.github.com。';
         $('editorArea').innerHTML = '';
         $('editorArea').appendChild(box);
         $('statusBar').textContent = '加载失败';
@@ -1082,7 +1093,7 @@
         });
     }
 
-    /* ---------- 分区 / 显示数据（实时从 xlsx 行推出，与 index.html 的规则一致） ---------- */
+    /* ---------- 分区 / 显示数据（实时从 data.json 的行推出，与 index.html 的规则一致） ---------- */
 
     function buildDisplaySections(sheet) {
         var cols = sheet.columns;
@@ -1101,8 +1112,10 @@
             }
             var url = cols.url >= 0 ? cellText(row[cols.url]).trim() : '';
             if (!name && !url) return;      // 与 index.html 一样跳过空行
+            var alias = cols.alias >= 0 ? cellText(row[cols.alias]).trim() : '';
             var link = {
-                rowIndex: index, name: name, url: url, desc: '', icon: '', style: 0, unresolved: false
+                rowIndex: index, name: name, alias: alias, displayName: alias || name,
+                url: url, desc: '', icon: '', style: 0, unresolved: false
             };
             if (full) {
                 link.desc = cols.desc >= 0 ? cellText(row[cols.desc]) : '';
@@ -1154,7 +1167,7 @@
     function nameSlotHTML(link) {
         if (!link) return '<span class="name-slot empty-name"></span>';
         return '<span class="name-slot has-link' + (link.unresolved ? ' ed-unresolved-name' : '') +
-            '" data-row-index="' + link.rowIndex + '" data-kind="link">' + escapeHTML(link.name) + '</span>';
+            '" data-row-index="' + link.rowIndex + '" data-kind="link">' + escapeHTML(link.displayName) + '</span>';
     }
 
     function renderSheet() {
@@ -1289,6 +1302,16 @@
         return box;
     }
 
+    /* 分支页原本没有别称列时，第一次编辑别称就自动加一列 alias（表头 + 每行补空） */
+    function ensureAliasColumn(sheet) {
+        if (sheet.columns.alias >= 0) return sheet.columns.alias;
+        var idx = sheet.header.length;
+        sheet.header.push('alias');
+        sheet.rows.forEach(function (r) { r.push(''); });
+        sheet.columns.alias = idx;
+        return idx;
+    }
+
     function openEditModal(rowIndex) {
         var sheet = state.sheets[state.active];
         if (!sheet) return;
@@ -1340,6 +1363,11 @@
             var nameField2 = makeText(cellText(row[cols.name]), function (v) { row[cols.name] = v; }, full ? null : 'masterNames');
             addField('名称', nameField2);
             firstInput = nameField2;
+            var aliasInput = makeText(cols.alias >= 0 ? cellText(row[cols.alias]) : '', function (v) {
+                var ai = ensureAliasColumn(sheet);
+                row[ai] = v;
+            });
+            addField('别称（只在本页显示，留空用名称）', aliasInput);
             if (full) {
                 addField('网址', makeText(cellText(row[cols.url]), function (v) { row[cols.url] = v; }));
                 addField('简介', makeText(cellText(row[cols.desc]), function (v) { row[cols.desc] = v; }));
@@ -1777,7 +1805,7 @@
         if (state.saving) return;
         if (!state.token) {
             showSettings(true);
-            window.alert('请先在「设置 / Token」里填入 GitHub Token，才能直接提交到仓库。\n也可以先用「导出 data.xlsx」把修改下载下来手动上传。');
+            window.alert('请先在「设置 / Token」里填入 GitHub Token，才能直接提交到仓库。\n也可以先用「导出 data.json」把修改下载下来手动上传。');
             return;
         }
         var v = validate();
@@ -1790,7 +1818,7 @@
             if (!window.confirm('有 ' + v.warnings.length + ' 条提醒：\n\n' + v.warnings.slice(0, 12).join('\n') +
                 (v.warnings.length > 12 ? '\n…' : '') + '\n\n仍要保存吗？')) return;
         }
-        var message = window.prompt('提交说明', '更新 data.xlsx（网页编辑器）');
+        var message = window.prompt('提交说明', '更新 data.json（网页编辑器）');
         if (message === null) return;
         state.saving = true;
         updateStatus();
@@ -1800,13 +1828,13 @@
             return uploadPendingIcons();
         }).then(function (n) {
             uploadedIconCount = n || 0;
-            var bytes = workbookBytes();
-            return ghJson('/contents/data.xlsx', {
+            var text = serializeData();
+            return ghJson('/contents/data.json', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    message: message || '更新 data.xlsx',
-                    content: bytesToBase64(bytes),
+                    message: message || '更新 data.json',
+                    content: utf8ToBase64(text),
                     branch: state.branch,
                     sha: state.sha
                 })
@@ -1819,7 +1847,7 @@
                 '\n' + (commitUrl ? commitUrl + '\n' : '') + 'GitHub Pages 一般几十秒后自动更新。');
         }).catch(function (err) {
             if (err.status === 409) {
-                window.alert('提交失败：仓库里的 data.xlsx 已被别处更新（sha 变了）。\n请点「重新加载」获取最新内容后再改，或先导出你的修改。');
+                window.alert('提交失败：仓库里的 data.json 已被别处更新（sha 变了）。\n请点「重新加载」获取最新内容后再改，或先导出你的修改。');
             } else {
                 window.alert('提交失败：' + err.message +
                     (err.status === 403 ? '\n检查 Token 是否对该仓库有 Contents: Read and write 权限。' : ''));
@@ -1830,12 +1858,11 @@
         });
     }
 
-    function downloadXlsx() {
-        var bytes = workbookBytes();
-        var blob = new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    function downloadJson() {
+        var blob = new Blob([serializeData()], { type: 'application/json;charset=utf-8' });
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'data.xlsx';
+        a.download = 'data.json';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1906,7 +1933,7 @@
             showSettings($('settingsPanel').classList.contains('ed-hidden'));
         });
         $('btnReload').addEventListener('click', reloadPrimary);
-        $('btnDownload').addEventListener('click', downloadXlsx);
+        $('btnDownload').addEventListener('click', downloadJson);
         $('btnSave').addEventListener('click', doSave);
         $('btnLock').addEventListener('click', lockEditor);
         $('btnAddLink').addEventListener('click', function () { addRow('link'); });

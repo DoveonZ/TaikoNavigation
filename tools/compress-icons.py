@@ -14,7 +14,7 @@
 256 足够覆盖到 4 倍屏，再大纯属浪费 —— 现在有的图是 2547×2547。
 
 输出同名 .webp（0.png -> 0.webp）。网页那边 <img> 的 src 先试 .webp，
-onerror 再回落到 data.xlsx 里写的原始文件名，所以压过的和没压过的都能显示。
+onerror 再回落到 data.json 里写的原始文件名，所以压过的和没压过的都能显示。
 """
 import argparse
 import os

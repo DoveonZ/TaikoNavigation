@@ -4,12 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no">
     <title>TaikoNavigation - 太鼓达人导航</title>
-    <!-- 解析 data.xlsx 用的 SheetJS，只引本地这一份：vendor/xlsx.full.min.js，
-         它就是 npm 包 xlsx 的 dist 文件（要换新版本就更新它，例如
-         npm i xlsx 后把 node_modules/xlsx/dist/xlsx.full.min.js 拷到 vendor/）。
-         不再走任何 CDN 兜底：离线/内网照常可用，也不会因为外部地址变动、
-         握手超时或域名被墙而让整个导航页只剩一句"无法加载 data.xlsx"。 -->
-    <script src="vendor/xlsx.full.min.js"></script>
+    <!-- 数据源是 data.json：页面直接用 fetch + JSON.parse 读取，不再需要 SheetJS 之类的解析库。 -->
     <style>
         /* 方正粗圆_GBK。注意这个字体真正的族名是 FZCuYuan-M03（nameID 1/4），
            文件名里的"方正粗圆_GBK"只是 Windows 给的文件名。
@@ -271,7 +266,7 @@
             margin-left: calc(50% - 50vw);
         }
 
-        /* ========== 分区行标题（data.xlsx 中 style 列写 linetitle 的行） ==========
+        /* ========== 分区行标题（data.json 中 style 列写 linetitle 的行） ==========
            标题条是通栏的金底白字，文字居中。
            分区里的图板行仍按整行 columns 个槽位排（与普通行完全一致），
            因此第一块图板正好落在"正常排列时第一列"的位置上，
@@ -1166,7 +1161,7 @@
 
     <script>
         (function() {
-            /* data.xlsx 中每个工作表（Sheet）渲染为一个页面。
+            /* data.json 里每个页面（page）渲染为一个标签页。
                每张表的第 1 行为表头，其余行按列读取：name | url | desc | icon | style。
                工作表名即页面标签文字，增删工作表无需改动本文件。
                style 列写 linetitle 的行是"行标题"行：name 列写这一行的标题，
@@ -1362,7 +1357,7 @@
                    那就按列号循环取底板样式，保证 12 / 6 列都能整除循环 */
                 const styleNum = (linkData && linkData.style) ? linkData.style : ((index % 6) + 1);
                 const iconSrc = linkData && linkData.icon ? 'img/icon/' + linkData.icon : '';
-                const name = linkData ? linkData.name : '';
+                const name = linkData ? (linkData.alias || linkData.name) : '';
                 const isEmpty = !hasLink;
                 const plateClass = 'plate style-' + styleNum + (isEmpty ? ' empty-plate' : '');
                 let html = '<div class="plate-unit' + (hasLink ? '' : ' empty-unit') + '">';
@@ -1381,7 +1376,7 @@
             }
 
             /* 图标先试压缩后的 .webp（tools/compress-icons.py 生成），
-               没有就回落到 data.xlsx 里写的那个原始文件名 ——
+               没有就回落到 data.json 里写的那个原始文件名 ——
                这样压过的和刚丢进来还没压的图标都能显示。 */
             function iconWebp(src) {
                 return src.replace(/\.[^.\/]+$/, '') + '.webp';
@@ -1396,7 +1391,7 @@
 
             function createNameHTML(linkData) {
                 const hasLink = linkData && linkData.url;
-                const name = linkData ? linkData.name : '';
+                const name = linkData ? (linkData.alias || linkData.name) : '';
                 const url = linkData ? linkData.url : '';
                 const cls = 'name-slot' + (hasLink ? ' has-link' : ' empty-name');
                 let html = '<span class="' + cls + '"';
@@ -1461,7 +1456,7 @@
                 const sheet = sheets[activeSheet];
                 if (!sheet) {
                     contentArea.innerHTML = '<div class="load-error">' +
-                        escapeHTML(loadError || '无法加载 data.xlsx，请确认该文件与本页面位于同一目录。') +
+                        escapeHTML(loadError || '无法加载 data.json，请确认该文件与本页面位于同一目录。') +
                         '</div>';
                     return;
                 }
@@ -1530,7 +1525,7 @@
 
             /* ========== 网页速览弹窗 ==========
                点图板不再直接跳转，而是打开这块弹窗：左侧是与图板同款、同图标的 MiniPlate，
-               右侧是 Panel.png 面板 —— 顶部放 data.xlsx 里该行的 desc，下方三张
+               右侧是 Panel.png 面板 —— 顶部放 data.json 里该行的 desc，下方三张
                GaugeCondition_Bar 卡位暂时留空（后续放每个网页的 16:9 预览图）。 */
             const STYLE_COUNT = 6;                 // MiniPlate.png / Panel_Side.png 都是 6 帧精灵图
             const MODAL_STACK_BREAKPOINT = 760;    // 小于这个宽度改成上下堆叠
@@ -1843,6 +1838,7 @@
                 const modal = modalElement();
                 const styleNum = Math.min(Math.max(parseInt(data.style, 10) || 1, 1), STYLE_COUNT);
                 const name = data.name || '';
+                const displayName = data.alias || name;
                 const url = data.url || '';
                 const desc = data.desc || '';
                 const iconSrc = data.icon ? 'img/icon/' + data.icon : '';
@@ -1862,13 +1858,13 @@
                     plate.innerHTML = iconSrc
                         ? '<div class="icon-circle"><img src="' + escapeHTML(iconWebp(iconSrc)) +
                           '" data-fallback="' + escapeHTML(iconSrc) + '" alt="' +
-                          escapeHTML(name) + '" onerror="taikoIconFallback(this)"></div>'
+                          escapeHTML(displayName) + '" onerror="taikoIconFallback(this)"></div>'
                         : '';
                 }
 
                 const head = document.getElementById('siteModalHead');
                 if (head) {
-                    let html = '<div class="site-modal-title">' + escapeHTML(name || '未命名页面') + '</div>';
+                    let html = '<div class="site-modal-title">' + escapeHTML(displayName || '未命名页面') + '</div>';
                     if (desc) html += '<p class="site-modal-desc">' + escapeHTML(desc) + '</p>';
                     html += '<a class="site-modal-visit" href="' + escapeHTML(url) +
                             '" target="_blank" rel="noopener noreferrer">' +
@@ -2161,7 +2157,10 @@
                 url: ['url', 'link', '链接', '网址', '地址'],
                 desc: ['desc', 'description', '简介', '说明', '备注'],
                 icon: ['icon', '图标'],
-                style: ['style', '样式']
+                style: ['style', '样式'],
+                /* 别称：只改这一页（通常是分支页）上显示的名字，
+                   对应哪个站点、网址/图标/样式仍按 name 去完整表里取 */
+                alias: ['alias', '别名', '别称', '显示名']
             };
 
             /* 按列下标取单元格文本；该表没有这一列（-1）或越界时返回空串 */
@@ -2174,7 +2173,7 @@
 
             /* 读出第 1 行表头对应的列下标；认不出 name 列时退回旧的位置约定 */
             function mapColumns(headerRow) {
-                const fallback = { name: 0, url: 1, desc: 2, icon: 3, style: 4 };
+                const fallback = { name: 0, url: 1, desc: 2, icon: 3, style: 4, alias: -1 };
                 if (!headerRow || !headerRow.length) return fallback;
                 const found = {};
                 headerRow.forEach(function(cell, index) {
@@ -2188,7 +2187,7 @@
                 });
                 if (found.name === undefined) return fallback;      // 不是表头行，按旧约定
                 const map = { name: found.name };
-                ['url', 'desc', 'icon', 'style'].forEach(function(field) {
+                ['url', 'desc', 'icon', 'style', 'alias'].forEach(function(field) {
                     map[field] = (found[field] === undefined) ? -1 : found[field];   // -1 = 该表没有这一列
                 });
                 return map;
@@ -2222,7 +2221,8 @@
                         url: url,
                         desc: cellAt(row, columns.desc),
                         icon: cellAt(row, columns.icon),
-                        style: isNaN(styleNum) ? null : styleNum
+                        style: isNaN(styleNum) ? null : styleNum,
+                        alias: cellAt(row, columns.alias).trim()
                     }));
                 }
                 return sections.filter(function(section) {
@@ -2265,55 +2265,36 @@
                 }
             }
 
-            /* 解析库只用本地那一份（vendor/xlsx.full.min.js，来自 npm 包 xlsx 的 dist）。
-               不往任何 CDN 兜底：整个页面没有任何外部请求，离线 / 内网 / CDN 抖动都不影响加载。
-               没加载出来就返回 false，交给下面给出准确的报错，
-               而不是让 XLSX is not defined 蒙混过去。
-
-               注意 <script src> 失败时浏览器有时会把那次失败（比如部署切换瞬间的一次 404）
-               连同缓存头一起存下来，之后再访问就一直失败 —— 文件明明是好的。
-               所以这里再拉一次，并挂一个一次性查询参数绕开缓存；仍然只用本地那一份。 */
-            function ensureXLSX() {
-                if (typeof XLSX !== 'undefined') return Promise.resolve(true);
-                return new Promise(function(resolve) {
-                    const s = document.createElement('script');
-                    s.src = 'vendor/xlsx.full.min.js?retry=' + Date.now();
-                    s.onload = function() { resolve(typeof XLSX !== 'undefined'); };
-                    s.onerror = function() { resolve(false); };
-                    document.head.appendChild(s);
-                });
-            }
-
-            /* 读取 data.xlsx 的全部工作表 */
+            /* 读取 data.json 的全部页面。文件结构：
+               { version, pages: [ { name, header: [...], rows: [[...], ...] } ] }
+               header 决定每列含义（name/url/desc/icon/style/alias），
+               分支页只有 name + style（+ 可选 alias），靠名字到完整页补全。 */
             (async function loadData() {
                 let failure = null;
                 try {
-                    if (!(await ensureXLSX())) {
-                        failure = '解析库没加载出来，读不了 xlsx。请确认 vendor/xlsx.full.min.js 还在' +
-                                  '（它就是 npm 包 xlsx 的 dist 文件）。' +
-                                  '如果文件在、只是刚更新过页面，按 Ctrl+Shift+R 强制刷新一次即可。';
+                    const response = await fetch('data.json', { cache: 'no-store' });
+                    if (!response.ok) {
+                        failure = '请求 data.json 失败（HTTP ' + response.status +
+                                  '）。请确认该文件与 index.html 位于同一目录。';
                     } else {
-                        const response = await fetch('data.xlsx');
-                        if (!response.ok) {
-                            failure = '请求 data.xlsx 失败（HTTP ' + response.status +
-                                      '）。请确认该文件与 index.html 位于同一目录。';
-                        } else {
-                            const arrayBuffer = await response.arrayBuffer();
-                            const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-                            const parsed = workbook.SheetNames.map(function(sheetName) {
-                                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { header: 1 });
-                                return { name: sheetName, sections: parseSections(rows) };
-                            });
-                            /* 先全部解析完，再给简略页补齐完整信息，最后才挂进 sheets */
-                            resolveBriefEntries(parsed);
-                            parsed.forEach(function(sheet) { sheets.push(sheet); });
-                            const fromHash = sheets.findIndex(function(sheet) { return sheet.name === currentHashName(); });
-                            activeSheet = fromHash >= 0 ? fromHash : 0;
-                        }
+                        const data = await response.json();
+                        const pages = Array.isArray(data) ? data : ((data && data.pages) || []);
+                        const parsed = pages.map(function(page) {
+                            const header = (page && Array.isArray(page.header)) ? page.header.slice() : [];
+                            const rows = [header].concat((page && Array.isArray(page.rows)) ? page.rows.map(function(r) {
+                                return Array.isArray(r) ? r.slice() : [];
+                            }) : []);
+                            return { name: (page && page.name) || '', sections: parseSections(rows) };
+                        });
+                        /* 先全部解析完，再给简略页补齐完整信息，最后才挂进 sheets */
+                        resolveBriefEntries(parsed);
+                        parsed.forEach(function(sheet) { sheets.push(sheet); });
+                        const fromHash = sheets.findIndex(function(sheet) { return sheet.name === currentHashName(); });
+                        activeSheet = fromHash >= 0 ? fromHash : 0;
                     }
                 } catch (e) {
-                    console.error('加载 data.xlsx 出错', e);
-                    failure = '读取 data.xlsx 出错：' + (e && e.message ? e.message : e);
+                    console.error('加载 data.json 出错', e);
+                    failure = '读取 data.json 出错：' + (e && e.message ? e.message : e);
                 }
                 if (failure) {
                     loadError = failure;

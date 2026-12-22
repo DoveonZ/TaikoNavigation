@@ -6,8 +6,8 @@
 
 ```
 index.html            导航页（结构、样式、脚本都在里面）
-editor.html           在线编辑器：改 data.xlsx 并提交到 GitHub
-data.xlsx             所有网站数据；一个工作表 = 一个页面标签
+editor.html           在线编辑器：改 data.json 并提交到 GitHub
+data.json             所有页面数据；pages 数组，每个 page = { name, header, rows }
 img/
   Panel.png           面板外框（九宫格拉伸）
   Panel_Side.png      面板左右装饰条（精灵图，6 帧）
@@ -21,8 +21,6 @@ img/
   intro/              每个网站的预览图，见下
 font/
   FZCuYuan-GBK.woff2  方正粗圆_GBK（转成 WOFF2，供没装这字体的机器兜底）
-vendor/
-  xlsx.full.min.js    解析 data.xlsx 用的 SheetJS，本地自带，不走 CDN
 tools/
   compress-intro.py   批量压缩 img/intro 下的预览图
   compress-icons.py   批量压缩 img/icon 下的图标
@@ -30,17 +28,43 @@ tools/
 
 ## 加一个网站
 
-在 `data.xlsx` 里加一行。列的含义（脚本按列下标读）：
+数据都在 `data.json` 里，结构是：
 
-| 列 | 内容 |
-|---|---|
-| A | 网站名。**必须与 `img/intro/` 下的文件夹名完全一致** |
-| B | 网址 |
-| C | 简介，显示在弹窗标题下面 |
-| D | 图标文件名，例如 `TaikoImager.png`，对应 `img/icon/` 下那个文件 |
-| E | 底板样式 1~6，决定挂牌用哪一帧、什么颜色 |
+```json
+{
+  "version": 1,
+  "pages": [
+    {
+      "name": "主页",
+      "header": ["name", "url", "desc", "icon", "style"],
+      "rows": [
+        ["网站名", "https://...", "简介", "图标.png", 1]
+      ]
+    }
+  ]
+}
+```
 
-工作表名就是页面顶部的标签文字。
+- `pages` 里的每一项就是一个页面顶部的标签，`name` 是标签文字；
+- `header` 声明每一列的含义，脚本按表头认列（不依赖列的位置）：`name` 网站名、
+  `url` 网址、`desc` 简介、`icon` 图标文件名、`style` 底板样式 1~6、`alias` 别称（分支页用）；
+- `rows` 是数据行，列顺序和 `header` 对齐；分支页只要 `["name", "style"]` 两列
+  （行标题行的 `style` 写 `linetitle`），网站信息按 `name` 从主页补全；
+- 网站名 **必须与 `img/intro/` 下的文件夹名完全一致**。
+
+推荐直接在 `editor.html` 里加/改，不用手改 JSON。
+
+## 分支页的别称（alias）
+
+分支页（如 `自制谱专区`、`家用鼓选购`）可以在 `header` 里加一列 `alias`
+（也认 `别名` / `别称` / `显示名`，按表头识别）：
+
+- 填了别称，这一页的牌匾和名字栏就显示别称，点开"网页速览"的标题也用别称；
+- 对应哪个网站、网址 / 简介 / 图标 / 底板样式，仍然按 `name` 去完整页（主页）里取；
+- 留空就照旧显示原来的 `name`；主页和其它页面互不影响。
+
+在编辑器里点牌匾打开编辑窗，填「别称（只在本页显示，留空用名称）」即可；
+这个页面如果原本没有 `alias` 列，保存时会自动补上一列。
 
 ## 加预览图
 
@@ -67,7 +91,7 @@ python tools/compress-icons.py     # 图标   -> 最长边 256 的 WebP
 
 ## 本地预览
 
-**不要双击 `index.html` 用 `file://` 打开**——脚本要用 `fetch` 读 `data.xlsx`，
+**不要双击 `index.html` 用 `file://` 打开**——脚本要用 `fetch` 读 `data.json`，
 `file://` 下会被 CORS 拦掉。起一个静态服务器：
 
 ```bash
@@ -80,14 +104,14 @@ python -m http.server 8000
 ## 上传到 GitHub Pages 的注意事项
 
 - Pages 跑在 Linux 上，**路径区分大小写**。`img/intro/` 下的文件夹名必须和
-  `data.xlsx` A 列的名字逐字符一致（包括全角/半角、空格）。
-- 仓库里只应包含 `index.html`、`data.xlsx`、`img/`、`font/`、`vendor/`、`tools/`
-  和本说明；`.gitignore` 已挡掉 Excel 锁文件与本地调试产物。
+  `data.json` 里 `name` 列的名字逐字符一致（包括全角/半角、空格）。
+- 仓库里只应包含 `index.html`、`data.json`、`img/`、`font/`、`tools/`
+  和本说明；`.gitignore` 已挡掉本地调试产物。
 - 全部资源都是相对路径，放在仓库根目录即可，无需额外配置。
 
-## 在线编辑 data.xlsx（editor.html）
+## 在线编辑 data.json（editor.html）
 
-在浏览器里直接维护 `data.xlsx`，不用装 Excel：
+在浏览器里直接维护 `data.json`，不用装 Excel：
 
 - 打开站点地址下的 `editor.html`（GitHub Pages 一般是
   `https://<用户名>.github.io/TaikoNavigation/editor.html`），或本地起服务器后访问
@@ -110,17 +134,17 @@ python -m http.server 8000
 - **点牌匾、名字或标题**会弹出编辑窗：改名称/网址/简介/图标/底板样式；「+ 新增链接」和「+ 新增行标题」
   也会直接打开编辑窗。简略页（如自制谱专区）只填名字，名字可从主页记录里选；也可以「+ 新建简略页」加新页面标签。
 - 图标编辑时**直接显示缩略图**：点「上传图标」选本地图片，会自动压成最长边 256px 的
-  `.webp`（与 `tools/compress-icons.py` 同规格），保存时和 `data.xlsx` 一起提交到
-  `img/icon/<底名>.webp`，xlsx 的 `icon` 列照旧写原文件名（页面会先试 `.webp`）；
+  `.webp`（与 `tools/compress-icons.py` 同规格），保存时和 `data.json` 一起提交到
+  `img/icon/<底名>.webp`，`data.json` 的 `icon` 字段照旧写原文件名（页面会先试 `.webp`）；
   点「选用已有」可以从仓库 `img/icon/` 里的现有图标中挑选。待上传的图标数会显示在
   顶部状态栏，**点「保存到 GitHub」时才会真正上传**。
 - 底板样式 1~6 在编辑器里分别显示为：**资讯、查分、资源、工具、bot、店铺**。
-- 点「保存到 GitHub」会通过 GitHub Contents API 把新的 `data.xlsx` 提交到当前分支
+- 点「保存到 GitHub」会通过 GitHub Contents API 把新的 `data.json` 提交到当前分支
   （默认 `main`），GitHub Pages 一般几十秒后自动更新。保存前会校验空名字/空网址/
   样式 1~6，并提醒主页重名、图标文件不存在、`img/intro/` 下缺同名文件夹、
   简略页名字在主页找不到等问题。
-- 也可以「导出 data.xlsx」下载修改结果自己上传。保存时用 SheetJS 重新生成工作簿，
-  原 xlsx 里的单元格填充色、列宽等格式不会保留（页面本来也不读这些）。
+- 也可以「导出 data.json」下载修改结果自己上传。`data.json` 是纯文本 JSON，保存时
+  直接写回、GitHub 上能看出每行改动；不再经过 Excel/SheetJS，不会丢格式。
 
 ## 调试
 
