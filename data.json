@@ -166,6 +166,13 @@
           4
         ],
         [
+          "TaikoTourney",
+          "https://taikotourney.top/",
+          "提供太鼓达人曲谱播放浏览、玩家成绩查询、游戏比赛编排等功能，旨在为广大 Donder 提供便捷实用的游戏工具",
+          "TaikoTourney.png",
+          4
+        ],
+        [
           "TJA2Video",
           "https://video.donders.work",
           "将tja文件渲染为视频，便于分享，支持多难度同时渲染",
@@ -205,6 +212,13 @@
           "https://stevetaikocon.stevexmh.net",
           "",
           "stv.png",
+          4
+        ],
+        [
+          "段位道场 即席ver.",
+          "https://sokuseki-dan.netlify.app/",
+          "提供十段及以上的段位随机出题。",
+          "0.webp",
           4
         ],
         [
