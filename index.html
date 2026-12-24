@@ -1647,10 +1647,9 @@
 
             /* ---------- 图片预览部分 ----------
                img/intro/<网站名>/ 下放 1.png ~ 3.png（16:9 截图），可选一份 desc.txt，
-               第 i 行就是第 i 张图的备注。三者合起来构成
-               title.png（顶部备注条）+ GaugeCondition_Bar.png（卡片框）+ 预览图。
-               以图片为准：先探第 1 张，没有就说明这个网站没有预览图；
-               有再往后探第 2、3 张和 desc.txt（备注文件可以没有）。
+               desc.txt 的第 i 行就是第 i 张图的备注（空行表示该张没有备注）。
+               三者合起来构成 title.png（顶部备注条）+ GaugeCondition_Bar.png（卡片框）+ 预览图。
+               三张图各自独立探测（缺中间一张也不会把后面的挪位）。
                扩展名按 .webp -> .png 依次试，这样跑过 tools/compress-intro.py
                和没跑过的文件夹都能显示。
                探测用 new Image()，顺便让浏览器把图缓存住，后面设成背景图就是瞬开。 */
@@ -1677,22 +1676,25 @@
             function loadIntro(name) {
                 if (Object.prototype.hasOwnProperty.call(introCache, name)) return introCache[name];
                 const dir = 'img/intro/' + encodeURIComponent(name) + '/';
-                const job = probeImage(dir, 1).then(function(first) {
-                    if (!first) return { shots: [], descs: [] };   // 没这个文件夹
-                    return Promise.all([
-                        probeImage(dir, 2),
-                        probeImage(dir, 3),
-                        fetch(dir + 'desc.txt')
-                            .then(function(r) { return r.ok ? r.text() : ''; })
-                            .catch(function() { return ''; })
-                    ]).then(function(res) {
-                        const shots = [first, res[0], res[1]].filter(Boolean);
-                        const descs = String(res[2]).split(/\r?\n/)
-                            .map(function(s) { return s.trim(); })
-                            .filter(function(s) { return s.length > 0; })
-                            .slice(0, MODAL_CARD_COUNT);
-                        return { shots: shots, descs: descs };
-                    });
+                const job = Promise.all([
+                    probeImage(dir, 1),
+                    probeImage(dir, 2),
+                    probeImage(dir, 3),
+                    fetch(dir + 'desc.txt')
+                        .then(function(r) { return r.ok ? r.text() : ''; })
+                        .catch(function() { return ''; })
+                ]).then(function(res) {
+                    /* 每张图记住自己的槽位号（1/2/3）；备注按槽位逐行对应：
+                       desc.txt 第 1 行配第 1 张、第 2 行配第 2 张……空行就是该张没有备注。
+                       这样删掉/缺掉中间某张时，后面的卡和备注不会错位。 */
+                    const shots = [];
+                    for (let slot = 1; slot <= MODAL_CARD_COUNT; slot++) {
+                        if (res[slot - 1]) shots.push({ url: res[slot - 1], slot: slot });
+                    }
+                    const lines = String(res[3] || '').split(/\r?\n/).map(function(s) { return s.trim(); });
+                    const descs = [];
+                    for (let i = 0; i < MODAL_CARD_COUNT; i++) descs.push(lines[i] || '');
+                    return { shots: shots, descs: descs };
                 }).catch(function() { return { shots: [], descs: [] }; });
                 introCache[name] = job;      // 缓存 Promise，并发调用也只会探一次
                 /* 另存一份探测结果：翻回来时能同步建卡，
@@ -1714,7 +1716,8 @@
 
             /* 按实际张数建卡并填内容 —— 有几张图就几张卡，不带图的卡不建 */
             function renderIntroCards(cardsEl, info) {
-                const n = Math.min(info.shots.length, MODAL_CARD_COUNT);
+                const shots = info.shots || [];
+                const n = Math.min(shots.length, MODAL_CARD_COUNT);
                 if (!n) {
                     /* 一张图都没有：卡位留空，但"网页速览"照样展示 */
                     cardsEl.innerHTML = '';
@@ -1724,7 +1727,8 @@
                 let html = '';
                 const caps = [];
                 for (let i = 0; i < n; i++) {
-                    const cap = info.descs[i] || '';
+                    const slot = shots[i].slot || (i + 1);
+                    const cap = (info.descs && info.descs[slot - 1]) || '';
                     caps.push(cap);
                     html += cap ? MODAL_CARD_HTML : MODAL_CARD_PLAIN_HTML;
                 }
@@ -1733,7 +1737,7 @@
                 for (let i = 0; i < n; i++) {
                     const shot = cardEls[i].querySelector('.site-modal-shot');
                     const label = cardEls[i].querySelector('.site-modal-card-title span');
-                    const url = info.shots[i];
+                    const url = shots[i].url;
                     if (shot) {
                         shot.style.backgroundImage = 'url("' + url + '")';
                         /* 放大预览要用原图 URL 和备注，挂在卡位上 */

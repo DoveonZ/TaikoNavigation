@@ -111,44 +111,84 @@
     .icon-actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .icon-pending { color: var(--ed-warn); font-size: 11px; }
 
-    /* ---------- 网站编辑弹窗（复用主页 .site-modal 的骨架） ---------- */
+    /* ---------- 网站编辑弹窗（复用主页 .site-modal 的骨架，就地编辑） ---------- */
     .ed-editmodal { z-index: 1600; }
-    .ed-editmodal .site-modal-plate { cursor: default; }
     .intro-lightbox { z-index: 1700; }
+    .ed-editmodal .site-modal-plate { cursor: default; }
+    .ed-editmodal .site-modal-plate .icon-circle { pointer-events: auto; cursor: pointer; }
+    .ed-icon-add { font-size: calc(46px * var(--pk)); color: #8a7457; line-height: 1; user-select: none; }
+    .ed-editable { outline: none; border-radius: 6px; cursor: text; transition: background 0.15s ease, box-shadow 0.15s ease; }
+    .ed-editable:hover { background: rgba(80, 60, 45, 0.08); }
+    .ed-editable:focus { background: rgba(255, 255, 255, 0.78); box-shadow: 0 0 0 2px rgba(80, 60, 45, 0.4); }
+    .ed-editable.ed-empty:empty::before { content: attr(data-placeholder); color: rgba(80, 60, 45, 0.45); font-weight: 400; }
+    .ed-readonly { cursor: default; }
+    .ed-visit-slot { display: inline-flex; max-width: 100%; }
+    .site-modal-visit.ed-visitable { cursor: pointer; }
+    .site-modal-visit.ed-visitable:hover { background: rgba(80, 60, 45, 0.24); }
+    .site-modal-visit.ed-empty { opacity: 0.55; font-weight: 600; background: transparent; border: 1px dashed rgba(80, 60, 45, 0.4); }
+    .ed-visit-input {
+        padding: clamp(7px, calc(8px * var(--k)), 8px) clamp(14px, calc(22px * var(--k)), 22px);
+        border: 2px solid #8a6a3f; border-radius: 999px; background: rgba(255, 255, 255, 0.92);
+        color: #2b2620; font-family: inherit; font-size: clamp(13px, calc(20px * var(--k)), 20px);
+        font-weight: 700; width: min(560px, 74vw); outline: none;
+    }
+    .ed-ref-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(80, 60, 45, 0.08); color: #6d5c44; font-size: 12px; font-weight: 600; cursor: text; max-width: 100%; }
+    .ed-ref-chip b { color: #2b2620; font-weight: 800; word-break: break-all; }
+    .ed-ref-chip .ed-ref-pen { opacity: 0.6; }
+    .ed-ref-input {
+        padding: 4px 10px; border: 2px solid #8a6a3f; border-radius: 999px; background: rgba(255, 255, 255, 0.92);
+        color: #2b2620; font-family: inherit; font-size: 13px; width: min(340px, 70vw); outline: none;
+    }
+    .ed-editcard .ed-card-tools { position: absolute; right: 2%; top: 2%; z-index: 4; display: none; gap: 4px; }
+    .ed-editcard:hover .ed-card-tools, .ed-editcard.ed-note-editing .ed-card-tools { display: flex; }
+    @media (hover: none) { .ed-editcard .ed-card-tools { display: flex; } }
+    .ed-card-btn { font-family: inherit; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid rgba(80, 60, 45, 0.45); background: rgba(248, 245, 225, 0.94); color: #4a3520; cursor: pointer; line-height: 1.4; }
+    .ed-card-btn:hover { background: #fff; border-color: #6b5236; }
+    .ed-card-btn.ed-card-del { color: #8a2c20; border-color: rgba(138, 44, 32, 0.45); }
+    .ed-note-add {
+        position: absolute; left: 50%; top: 6%; transform: translateX(-50%); z-index: 3;
+        font-family: inherit; font-size: 11px; padding: 2px 10px; border-radius: 999px;
+        border: 1px dashed rgba(80, 60, 45, 0.5); background: rgba(248, 245, 225, 0.9); color: #6d5c44;
+        cursor: pointer; opacity: 0; transition: opacity 0.12s ease; white-space: nowrap;
+    }
+    .ed-editcard:hover .ed-note-add { opacity: 1; }
+    @media (hover: none) { .ed-note-add { opacity: 0.95; } }
+    .ed-editmodal .site-modal-card-title { pointer-events: auto; }
+    .ed-editmodal .site-modal-card-title span { pointer-events: auto; outline: none; border-radius: 999px; }
+    .ed-editmodal .site-modal-card-title span:focus { box-shadow: 0 0 0 2px rgba(80, 60, 45, 0.5); background: rgba(255, 255, 255, 0.7); }
+    .ed-editcard.ed-note-editing .site-modal-card-title {
+        background-image: none; background: rgba(80, 60, 45, 0.12); border-radius: 999px;
+        left: 8%; width: 84%; top: 8%; height: auto; min-height: 26px;
+        display: flex; align-items: center; justify-content: center;
+    }
+    .ed-editcard.ed-note-editing .site-modal-card-title span {
+        position: static; transform: none; font-family: inherit; font-size: 13px; font-weight: 600;
+        color: #2b2620; width: 100%; padding: 2px 10px; white-space: nowrap; overflow: hidden;
+    }
+    .ed-card-add {
+        flex: 0 0 auto; width: calc((100% - 80px * var(--k)) / 3); aspect-ratio: 333 / 184;
+        border: 2px dashed rgba(80, 60, 45, 0.45); border-radius: 6% / 10.87%;
+        background: rgba(80, 60, 45, 0.05); color: #6d5c44; font-family: inherit;
+        font-size: 15px; font-weight: 700; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .ed-card-add:hover { background: rgba(80, 60, 45, 0.12); border-color: #6b5236; color: #2b2620; }
+    .ed-card-add span { font-size: 24px; line-height: 1; }
+    .ed-card-add small { font-size: 11px; font-weight: 600; opacity: 0.8; }
+    .ed-pending-tag { position: absolute; left: 2%; bottom: 2%; z-index: 4; font-size: 10px; font-weight: 700; color: #8a5a00; background: rgba(248, 245, 225, 0.94); border: 1px solid rgba(138, 90, 0, 0.4); border-radius: 999px; padding: 1px 8px; pointer-events: none; }
     .ed-se-panel {
-        padding: 0 clamp(14px, calc(50px * var(--k)), 50px) calc(34px * var(--k));
-        font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-        color: #3b3630;
+        padding: 0 clamp(14px, calc(50px * var(--k)), 50px) calc(28px * var(--k));
+        font-family: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; color: #3b3630;
     }
-    .ed-se-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px calc(20px * var(--k)); }
-    .ed-se-grid .ed-wide { grid-column: 1 / -1; }
-    .ed-se-panel .ed-field { margin-bottom: 0; color: #6d5c44; font-size: 12px; font-weight: 700; }
-    .ed-se-panel input[type=text], .ed-se-panel select, .ed-se-panel textarea {
-        background: rgba(255, 255, 255, 0.8); color: #2b2620; border: 1px solid rgba(80, 60, 45, 0.4);
-        border-radius: 6px; padding: 7px 9px; font-size: 13px; width: 100%; font-family: inherit;
-    }
-    .ed-se-panel textarea { resize: vertical; min-height: 54px; line-height: 1.5; }
-    .ed-se-panel input:focus, .ed-se-panel select:focus, .ed-se-panel textarea:focus { outline: none; border-color: #8a6a3f; }
+    .ed-se-dirhint { font-size: 11px; color: #8a7457; margin-bottom: 8px; word-break: break-all; min-height: 14px; }
+    .ed-se-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 4px; }
+    .ed-se-actions .ed-spacer { flex: 1; }
     .ed-se-panel .ed-btn { background: rgba(80, 60, 45, 0.1); color: #4a3520; border: 1px solid rgba(80, 60, 45, 0.4); }
     .ed-se-panel .ed-btn:hover { background: rgba(80, 60, 45, 0.2); color: #2b2620; border-color: #6b5236; }
     .ed-se-panel .ed-btn.ed-primary { background: #503c2d; color: #f8f5e1; border-color: #503c2d; }
     .ed-se-panel .ed-btn.ed-primary:hover { background: #64493a; color: #fff; }
     .ed-se-panel .ed-btn.ed-danger { color: #8a2c20; border-color: rgba(138, 44, 32, 0.5); }
     .ed-se-panel .ed-btn.ed-danger:hover { border-color: #8a2c20; }
-    .ed-se-panel .ed-note { color: #6d5c44; }
-    .ed-se-panel .icon-thumb { border-color: rgba(80, 60, 45, 0.4); background: rgba(255, 255, 255, 0.65); }
-    .ed-se-panel .icon-pending { color: #8a5a00; }
-    .ed-se-section { border-top: 1px dashed rgba(80, 60, 45, 0.35); margin-top: 14px; padding-top: 12px; }
-    .ed-se-section-title { font-weight: 900; color: #2b2620; font-size: 14px; letter-spacing: 0.04em; margin-bottom: 8px; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-    .ed-se-section-title small { font-weight: 600; color: #8a7457; font-size: 11px; word-break: break-all; }
-    .ed-se-slots { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; }
-    .ed-se-slot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; background: rgba(80, 60, 45, 0.07); border-radius: 8px; }
-    .ed-se-slot .slot-label { min-width: 54px; font-weight: 800; color: #4a3520; font-size: 12px; }
-    .ed-se-slot .slot-thumb { width: 78px; height: 44px; object-fit: cover; border-radius: 4px; background: rgba(0, 0, 0, 0.08); border: 1px solid rgba(80, 60, 45, 0.3); flex: 0 0 auto; display: block; }
-    .ed-se-slot .slot-state { color: #6d5c44; font-size: 12px; flex: 1 1 120px; min-width: 80px; word-break: break-all; }
-    .ed-se-slot .slot-state.pending { color: #8a5a00; font-weight: 700; }
-    .ed-se-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
-    .ed-se-actions .ed-spacer { flex: 1; }
     .ed-se-empty { color: #6d5c44; font-size: 13px; text-align: center; padding: 14px 0 4px; font-style: italic; width: 100%; }
 
     /* ---------- 图标选择器 ---------- */
@@ -299,7 +339,7 @@
                 </div>
             </div>
         </div>
-        <p class="site-modal-hint">点面板以外的空白处退出编辑</p>
+        <p class="site-modal-hint">点文字 / 图标 / 挂牌 / 预览图直接编辑 · 点外面退出</p>
     </div>
 </div>
 
@@ -315,6 +355,8 @@
             <strong>选择图标</strong>
             <span class="ed-picker-count" id="iconPickerCount"></span>
             <span class="ed-spacer"></span>
+            <button id="iconPickerUpload" class="ed-btn" type="button">上传新图标</button>
+            <input id="iconPickerFile" type="file" accept="image/*" style="display:none">
             <button id="iconPickerClose" class="ed-btn" type="button">关闭</button>
         </div>
         <div class="ed-picker-grid" id="iconPickerGrid"></div>
@@ -1406,9 +1448,19 @@
         return 'img/intro/' + encodeURIComponent(siteName) + '/' + encodeURIComponent(fileName);
     }
 
+    /* desc.txt 按槽位逐行对应：第 1 行配第 1 张、第 2 行配第 2 张……空行表示该张没有备注 */
     function parseIntroNotes(text) {
-        return cellText(text).split(/\r?\n/).map(function (s) { return s.trim(); })
-            .filter(function (s) { return s.length > 0; }).slice(0, INTRO_MAX);
+        var lines = cellText(text).split(/\r?\n/).map(function (s) { return s.trim(); });
+        var notes = [];
+        for (var i = 0; i < INTRO_MAX; i++) notes.push(lines[i] || '');
+        return notes;
+    }
+
+    function serializeIntroNotes(notes) {
+        var out = [];
+        for (var i = 0; i < INTRO_MAX; i++) out.push(notes && notes[i] ? String(notes[i]).trim() : '');
+        while (out.length && out[out.length - 1] === '') out.pop();
+        return out.join('\n');
     }
 
     function introExtOrder(name) {
@@ -1440,7 +1492,7 @@
             if (!existing.length && probed[slot] && existing.indexOf(probed[slot]) < 0) existing.push(probed[slot]);
             slots.push({ slot: slot, existing: existing, upload: null, removeExisting: false });
         }
-        return { site: siteName, slots: slots, desc: info.desc || '', descDirty: false, filesMeta: files, loaded: true };
+        return { site: siteName, slots: slots, notes: parseIntroNotes(info.desc || ''), descDirty: false, filesMeta: files, loaded: true };
     }
 
     function probeIntroFallback(siteName) {
@@ -1623,7 +1675,7 @@
                 });
                 seq = seq.then(function () {
                     if (!st.descDirty) return null;
-                    var text = parseIntroNotes(st.desc).join('\n');
+                    var text = serializeIntroNotes(st.notes);
                     var has = !!(st.filesMeta && st.filesMeta['desc.txt']);
                     if (!text) {
                         if (has) return ghDeletePath(dir + 'desc.txt', '删除预览图备注 ' + site);
@@ -1668,40 +1720,346 @@
     }
 
     function renderSiteEditPlate() {
-        if (!siteModalState) return;
+        if (!siteModalState || !editing) return;
         var d = siteEditDisplay();
         var modal = $('siteEditModal');
         if (!d || !modal) return;
+        var full = editing.sheet.columns.url >= 0;
         modal.style.setProperty('--idx', String(d.style - 1));
         var plate = $('sePlate');
         if (!plate) return;
+        plate.title = '底板样式：' + (STYLE_NAMES[d.style] || d.style) +
+            (full ? '（点挂牌空白处切换）' : '（来自主页）');
+        plate.style.cursor = full ? 'pointer' : 'default';
         plate.innerHTML = '';
-        if (d.icon) {
+        if (d.icon || full) {
             var circle = document.createElement('div');
             circle.className = 'icon-circle';
-            var img = document.createElement('img');
-            img.alt = '';
-            circle.appendChild(img);
+            if (d.icon) {
+                var img = document.createElement('img');
+                img.alt = '';
+                circle.appendChild(img);
+                applyIconPreview(img, d.icon);
+            } else {
+                var plus = document.createElement('span');
+                plus.className = 'ed-icon-add';
+                plus.textContent = '＋';
+                circle.appendChild(plus);
+            }
             plate.appendChild(circle);
-            applyIconPreview(img, d.icon);
         }
+    }
+
+    function cycleSiteStyle() {
+        if (!editing) return;
+        var cols = editing.sheet.columns;
+        if (cols.url < 0) return;
+        var cur = parseInt(cellText(editing.row[cols.style]), 10) || 1;
+        var next = cur >= 6 ? 1 : cur + 1;
+        editing.row[cols.style] = next;
+        markDirty();
+        schedulePreview();
+        renderSiteEditPlate();
+    }
+
+    function updateSiteEditRefChip() {
+        var chip = $('seRefChip');
+        if (!chip) return;
+        var d = siteEditDisplay();
+        if (!d) return;
+        chip.innerHTML = '';
+        var lab = document.createElement('span');
+        lab.textContent = '关联站点：';
+        var nm = document.createElement('b');
+        nm.textContent = d.name || '（未填）';
+        var pen = document.createElement('span');
+        pen.className = 'ed-ref-pen';
+        pen.textContent = '✎';
+        chip.appendChild(lab);
+        chip.appendChild(nm);
+        chip.appendChild(pen);
+    }
+
+    function renderSiteEditVisit() {
+        var slot = $('seVisitSlot');
+        if (!slot || !editing) return;
+        var full = editing.sheet.columns.url >= 0;
+        var d = siteEditDisplay();
+        slot.innerHTML = '';
+        var pill = document.createElement('span');
+        if (d.url) {
+            pill.className = 'site-modal-visit ed-visitable';
+            pill.innerHTML = '<span class="site-modal-visit-name">打开网站</span>' +
+                '<span class="site-modal-visit-host">' + escapeHTML(prettyHost(d.url)) + '</span>';
+        } else {
+            pill.className = 'site-modal-visit ed-visitable ed-empty';
+            pill.textContent = full ? '点击填写网址' : '未填写网址';
+        }
+        if (full) {
+            pill.title = '点一下直接改网址';
+            pill.addEventListener('click', startVisitEdit);
+        } else {
+            pill.title = '网址来自主页（这里只读）';
+        }
+        slot.appendChild(pill);
+    }
+
+    function startVisitEdit() {
+        if (!editing) return;
+        var cols = editing.sheet.columns;
+        if (cols.url < 0) return;
+        var slot = $('seVisitSlot');
+        if (!slot) return;
+        var d = siteEditDisplay();
+        slot.innerHTML = '';
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'ed-visit-input';
+        input.value = d.url || '';
+        input.placeholder = 'https://…';
+        slot.appendChild(input);
+        input.focus();
+        try { input.select(); } catch (e) {}
+        var done = false;
+        function commit(save) {
+            if (done) return;
+            done = true;
+            if (save) {
+                editing.row[cols.url] = input.value.trim();
+                markDirty();
+                schedulePreview();
+            }
+            renderSiteEditVisit();
+        }
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+            else if (e.key === 'Escape') { e.stopPropagation(); commit(false); }
+        });
+        input.addEventListener('blur', function () { commit(true); });
+    }
+
+    function startRefEdit() {
+        if (!editing) return;
+        var cols = editing.sheet.columns;
+        if (cols.url >= 0) return;
+        var chip = $('seRefChip');
+        if (!chip) return;
+        var d = siteEditDisplay();
+        chip.innerHTML = '';
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.className = 'ed-ref-input';
+        input.setAttribute('list', 'masterNames');
+        input.value = d.name || '';
+        chip.appendChild(input);
+        input.focus();
+        try { input.select(); } catch (e) {}
+        var done = false;
+        function commit(save) {
+            if (done) return;
+            done = true;
+            if (save) {
+                var v = input.value.trim();
+                if (v !== (d.name || '')) {
+                    editing.row[cols.name] = v;
+                    markDirty();
+                    schedulePreview();
+                    renderSiteEditHead();
+                    renderSiteEditPlate();
+                    onSiteNameChanged();
+                } else {
+                    updateSiteEditRefChip();
+                }
+            } else {
+                updateSiteEditRefChip();
+            }
+        }
+        input.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); commit(true); }
+            else if (e.key === 'Escape') { e.stopPropagation(); commit(false); }
+        });
+        input.addEventListener('blur', function () { commit(true); });
     }
 
     function renderSiteEditHead() {
         var head = $('seHead');
-        if (!head) return;
+        if (!head || !editing) return;
         var d = siteEditDisplay();
         if (!d) return;
-        var html = '<div class="site-modal-title">' + escapeHTML(d.displayName || '未命名页面') + '</div>';
-        if (d.desc) html += '<p class="site-modal-desc">' + escapeHTML(d.desc) + '</p>';
-        if (d.url) {
-            html += '<a class="site-modal-visit" href="' + escapeHTML(d.url) + '" target="_blank" rel="noopener noreferrer">' +
-                '<span class="site-modal-visit-name">打开网站</span>' +
-                '<span class="site-modal-visit-host">' + escapeHTML(prettyHost(d.url)) + '</span></a>';
-        } else {
-            html += '<span class="site-modal-visit" style="cursor:default;opacity:.55">未填写网址</span>';
+        var cols = editing.sheet.columns;
+        var full = cols.url >= 0;
+        head.innerHTML = '';
+
+        /* 标题：完整页直接改 name；简略页改“别称”（只在本页显示的名字） */
+        var title = document.createElement('div');
+        title.className = 'site-modal-title ed-editable' + (d.displayName ? '' : ' ed-empty');
+        title.setAttribute('contenteditable', 'plaintext-only');
+        title.setAttribute('spellcheck', 'false');
+        title.setAttribute('data-placeholder', '点这里填名称');
+        title.title = full ? '点一下直接改名称' : '点一下直接改别称（本页显示的名字）';
+        title.textContent = d.displayName;
+        function applyTitle() {
+            var v = title.innerText.replace(/\r/g, '').replace(/\n/g, ' ').trim();
+            if (full) {
+                if (cols.name >= 0) editing.row[cols.name] = v;
+            } else {
+                var ai = ensureAliasColumn(editing.sheet);
+                editing.row[ai] = v;
+            }
+            title.classList.toggle('ed-empty', !v);
+            return v;
         }
-        head.innerHTML = html;
+        title.addEventListener('input', function () {
+            applyTitle();
+            markDirty();
+            schedulePreview();
+            if (full) { syncDirHint(); onSiteNameChanged(); }
+        });
+        title.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); title.blur(); }
+        });
+        title.addEventListener('blur', function () {
+            var v = title.innerText.replace(/\r/g, '').replace(/\n/g, ' ').trim();
+            if (title.textContent !== v) title.textContent = v;
+            applyTitle();
+            markDirty();
+            schedulePreview();
+            if (full) syncDirHint();
+        });
+        head.appendChild(title);
+
+        /* 简介：完整页可直接改；简略页用主页补来的，只读 */
+        var descEl = null;
+        if (full) {
+            descEl = document.createElement('p');
+            descEl.className = 'site-modal-desc ed-editable' + (d.desc ? '' : ' ed-empty');
+            descEl.setAttribute('contenteditable', 'plaintext-only');
+            descEl.setAttribute('spellcheck', 'false');
+            descEl.setAttribute('data-placeholder', '点这里填简介');
+            descEl.title = '点一下直接改简介';
+            descEl.textContent = d.desc;
+            function applyDesc() {
+                var v = descEl.innerText.replace(/\r/g, '');
+                if (cols.desc >= 0) editing.row[cols.desc] = v;
+                descEl.classList.toggle('ed-empty', !v.trim());
+            }
+            descEl.addEventListener('input', function () {
+                applyDesc();
+                markDirty();
+                schedulePreview();
+            });
+            descEl.addEventListener('blur', function () {
+                applyDesc();
+                markDirty();
+                schedulePreview();
+            });
+            head.appendChild(descEl);
+        } else if (d.desc) {
+            descEl = document.createElement('p');
+            descEl.className = 'site-modal-desc ed-readonly';
+            descEl.textContent = d.desc;
+            descEl.title = '简介来自主页（这里只读）';
+            head.appendChild(descEl);
+        }
+
+        /* 打开网站 / 网址：点一下在原位变成输入框 */
+        var visitSlot = document.createElement('div');
+        visitSlot.className = 'ed-visit-slot';
+        visitSlot.id = 'seVisitSlot';
+        head.appendChild(visitSlot);
+        renderSiteEditVisit();
+
+        /* 简略页的“关联站点”（真实 name）：点一下在原位编辑 */
+        if (!full) {
+            var ref = document.createElement('div');
+            ref.className = 'ed-ref-chip';
+            ref.id = 'seRefChip';
+            ref.title = '点一下改关联的站点名（要能在主页里找到）';
+            ref.addEventListener('click', function (e) {
+                if (e.target && e.target.closest && e.target.closest('input')) return;
+                startRefEdit();
+            });
+            head.appendChild(ref);
+            updateSiteEditRefChip();
+        }
+
+        siteModalState.headTitle = title;
+        siteModalState.headDesc = descEl;
+        siteModalState.headVisitSlot = visitSlot;
+    }
+
+    function onSiteNameChanged() {
+        if (!siteModalState) return;
+        var d = siteEditDisplay();
+        var nm = d ? d.name : '';
+        if (siteModalState.intro) {
+            /* 已经有正在编辑的预览图目录：保留旧目录，只更新提示 */
+            syncDirHint();
+        } else if (nm) {
+            loadSiteIntroIntoModal(nm);
+        } else {
+            renderSiteEditCards();
+            syncDirHint();
+        }
+    }
+
+    function loadSiteIntroIntoModal(siteName) {
+        if (!siteModalState || !siteName) return;
+        if (siteModalState.loadingSite === siteName && !siteModalState.intro) return;
+        siteModalState.loadingSite = siteName;
+        siteModalState.siteName = siteName;
+        siteModalState.introErr = '';
+        var seq = ++siteModalState.seq;
+        renderSiteEditCards();
+        syncDirHint();
+        ensureIntroEdit(siteName).then(function (st) {
+            if (!siteModalState || siteModalState.seq !== seq) return;
+            siteModalState.loadingSite = '';
+            siteModalState.intro = st;
+            refreshIntroUI();
+        }).catch(function (err) {
+            if (!siteModalState || siteModalState.seq !== seq) return;
+            siteModalState.loadingSite = '';
+            siteModalState.introErr = err && err.message ? err.message : String(err);
+            renderSiteEditCards();
+        });
+    }
+
+    function setSlotNote(slot, text) {
+        if (!siteModalState || !siteModalState.intro) return;
+        var intro = siteModalState.intro;
+        if (!intro.notes) intro.notes = ['', '', ''];
+        while (intro.notes.length < INTRO_MAX) intro.notes.push('');
+        intro.notes[slot - 1] = cellText(text).trim();
+        intro.descDirty = true;
+    }
+
+    function startNoteEdit(cardEl, slot) {
+        if (!siteModalState || !siteModalState.intro) return;
+        if (cardEl.querySelector('.ed-editable-note')) return;
+        var titleEl = document.createElement('div');
+        titleEl.className = 'site-modal-card-title ed-editable-note';
+        var span = document.createElement('span');
+        span.setAttribute('contenteditable', 'plaintext-only');
+        span.setAttribute('spellcheck', 'false');
+        span.textContent = '';
+        span.addEventListener('input', function () { markDirty(); });
+        span.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
+            else if (e.key === 'Escape') { e.stopPropagation(); span.textContent = ''; span.blur(); }
+        });
+        span.addEventListener('blur', function () {
+            var v = span.innerText.replace(/\r/g, '').replace(/\n/g, ' ').trim();
+            setSlotNote(slot, v);
+            markDirty();
+            renderSiteEditCards();
+        });
+        titleEl.appendChild(span);
+        cardEl.appendChild(titleEl);
+        var btn = cardEl.querySelector('.ed-note-add');
+        if (btn) btn.remove();
+        cardEl.classList.add('ed-note-editing');
+        setTimeout(function () { span.focus(); }, 0);
     }
 
     function renderSiteEditCards() {
@@ -1710,285 +2068,189 @@
         box.innerHTML = '';
         var intro = siteModalState && siteModalState.intro;
         if (!intro) {
+            var msg = '正在读取预览图…';
+            if (siteModalState && siteModalState.introErr) msg = '读取预览图失败：' + siteModalState.introErr;
+            else if (siteModalState && !siteModalState.siteName && !siteModalState.loadingSite) {
+                msg = '点上面的标题填上名称，预览图会按 img/intro/<名称>/ 去找。';
+            }
             var wait = document.createElement('div');
             wait.className = 'ed-se-empty';
-            wait.textContent = '正在读取预览图…';
+            wait.textContent = msg;
             box.appendChild(wait);
             return;
         }
-        var shots = [];
         intro.slots.forEach(function (slotObj) {
             var disp = introSlotDisplay(intro, slotObj);
-            if (disp) shots.push(disp);
-        });
-        var notes = parseIntroNotes(intro.desc);
-        if (!shots.length) {
-            var empty = document.createElement('div');
-            empty.className = 'ed-se-empty';
-            empty.textContent = '这个网站还没有预览图，在下面的「预览图」里上传即可。';
-            box.appendChild(empty);
-            return;
-        }
-        shots.slice(0, INTRO_MAX).forEach(function (shot, i) {
-            var note = notes[i] || '';
+            if (!disp) return;
+            var slot = slotObj.slot;
+            var note = (intro.notes && intro.notes[slot - 1]) ? intro.notes[slot - 1] : '';
             var card = document.createElement('div');
-            card.className = 'site-modal-card' + (note ? '' : ' plain');
+            card.className = 'site-modal-card ed-editcard' + (note ? '' : ' plain');
+            card.setAttribute('data-slot', String(slot));
+
             var shotEl = document.createElement('div');
             shotEl.className = 'site-modal-shot';
-            shotEl.style.backgroundImage = 'url("' + shot.url.replace(/"/g, '\\"') + '")';
+            shotEl.style.backgroundImage = 'url("' + disp.url.replace(/"/g, '\\"') + '")';
             shotEl.title = '点击放大';
-            shotEl.addEventListener('click', function () { openEditorLightbox(shot.url, note); });
+            shotEl.addEventListener('click', function () { openEditorLightbox(disp.url, note); });
             card.appendChild(shotEl);
+
             if (note) {
                 var titleEl = document.createElement('div');
-                titleEl.className = 'site-modal-card-title';
+                titleEl.className = 'site-modal-card-title ed-editable-note';
+                titleEl.title = '点一下直接改备注';
                 var span = document.createElement('span');
+                span.setAttribute('contenteditable', 'plaintext-only');
+                span.setAttribute('spellcheck', 'false');
                 span.textContent = note;
+                span.addEventListener('input', function () {
+                    setSlotNote(slot, span.innerText);
+                    markDirty();
+                });
+                span.addEventListener('keydown', function (e) {
+                    if (e.key === 'Enter') { e.preventDefault(); span.blur(); }
+                });
+                span.addEventListener('blur', function () {
+                    var v = span.innerText.replace(/\r/g, '').replace(/\n/g, ' ').trim();
+                    setSlotNote(slot, v);
+                    markDirty();
+                    renderSiteEditCards();
+                });
                 titleEl.appendChild(span);
                 card.appendChild(titleEl);
-            }
-            box.appendChild(card);
-        });
-    }
-
-    function renderSiteEditSlots() {
-        var slotsBox = $('seSlots');
-        if (!slotsBox) return;
-        slotsBox.innerHTML = '';
-        var intro = siteModalState && siteModalState.intro;
-        if (!intro) {
-            var loading = document.createElement('div');
-            loading.className = 'ed-se-empty';
-            loading.textContent = '正在读取预览图…';
-            slotsBox.appendChild(loading);
-            return;
-        }
-        intro.slots.forEach(function (slotObj) {
-            var rowEl = document.createElement('div');
-            rowEl.className = 'ed-se-slot';
-            var disp = introSlotDisplay(intro, slotObj);
-
-            var label = document.createElement('span');
-            label.className = 'slot-label';
-            label.textContent = '第 ' + slotObj.slot + ' 张';
-            rowEl.appendChild(label);
-
-            var thumb;
-            if (disp) {
-                thumb = document.createElement('img');
-                thumb.className = 'slot-thumb';
-                thumb.alt = '';
-                thumb.src = disp.url;
-                thumb.addEventListener('error', function () { thumb.style.visibility = 'hidden'; });
             } else {
-                thumb = document.createElement('span');
-                thumb.className = 'slot-thumb';
+                var addNote = document.createElement('button');
+                addNote.type = 'button';
+                addNote.className = 'ed-note-add';
+                addNote.textContent = '＋ 备注';
+                addNote.title = '给这张预览图加备注（点一下直接写）';
+                addNote.addEventListener('click', function (e) {
+                    e.stopPropagation();
+                    startNoteEdit(card, slot);
+                });
+                card.appendChild(addNote);
             }
-            rowEl.appendChild(thumb);
 
-            var stateEl = document.createElement('span');
-            stateEl.className = 'slot-state' + (disp && disp.pending ? ' pending' : '');
-            if (disp && disp.pending) stateEl.textContent = '待上传 ' + disp.file;
-            else if (disp) stateEl.textContent = '已有 ' + disp.file;
-            else stateEl.textContent = '（空）';
-            rowEl.appendChild(stateEl);
-
-            var uploadBtn = document.createElement('button');
-            uploadBtn.type = 'button';
-            uploadBtn.className = 'ed-btn';
-            uploadBtn.textContent = disp ? '替换图片' : '上传图片';
-            var fileInput = document.createElement('input');
-            fileInput.type = 'file';
-            fileInput.accept = 'image/*';
-            fileInput.style.display = 'none';
-            uploadBtn.addEventListener('click', function () { fileInput.click(); });
-            fileInput.addEventListener('change', function () {
-                var file = fileInput.files && fileInput.files[0];
-                fileInput.value = '';
+            var tools = document.createElement('div');
+            tools.className = 'ed-card-tools';
+            var rep = document.createElement('button');
+            rep.type = 'button';
+            rep.className = 'ed-card-btn';
+            rep.textContent = '替换';
+            rep.title = '点一下换成另一张图';
+            var fInput = document.createElement('input');
+            fInput.type = 'file';
+            fInput.accept = 'image/*';
+            fInput.style.display = 'none';
+            rep.addEventListener('click', function (e) { e.stopPropagation(); fInput.click(); });
+            fInput.addEventListener('change', function () {
+                var file = fInput.files && fInput.files[0];
+                fInput.value = '';
                 if (!file) return;
-                compressIntroFile(file, slotObj.slot).then(function (res) {
+                compressIntroFile(file, slot).then(function (res) {
                     slotObj.upload = res;
                     markDirty();
-                    renderSiteEditSlots();
                     renderSiteEditCards();
                     updateStatus();
                 }).catch(function (err) {
                     window.alert('预览图处理失败：' + (err && err.message ? err.message : err));
                 });
             });
-            rowEl.appendChild(uploadBtn);
-            rowEl.appendChild(fileInput);
+            tools.appendChild(rep);
+            tools.appendChild(fInput);
+            var delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'ed-card-btn ed-card-del';
+            delBtn.textContent = '删除';
+            delBtn.title = '删掉这张预览图';
+            delBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                slotObj.upload = null;
+                if (slotObj.existing && slotObj.existing.length) slotObj.removeExisting = true;
+                markDirty();
+                renderSiteEditCards();
+                updateStatus();
+            });
+            tools.appendChild(delBtn);
+            card.appendChild(tools);
 
-            if (disp) {
-                var delBtn = document.createElement('button');
-                delBtn.type = 'button';
-                delBtn.className = 'ed-btn ed-danger';
-                delBtn.textContent = '删除';
-                delBtn.addEventListener('click', function () {
-                    slotObj.upload = null;
-                    if (slotObj.existing && slotObj.existing.length) slotObj.removeExisting = true;
+            if (disp.pending) {
+                var tag = document.createElement('span');
+                tag.className = 'ed-pending-tag';
+                tag.textContent = '待上传';
+                card.appendChild(tag);
+            }
+
+            box.appendChild(card);
+        });
+
+        /* 空槽位：给一个“添加预览图”的卡位 */
+        var freeSlot = null;
+        intro.slots.forEach(function (slotObj) {
+            if (freeSlot !== null) return;
+            if (!introSlotDisplay(intro, slotObj)) freeSlot = slotObj;
+        });
+        if (freeSlot !== null) {
+            var addTile = document.createElement('button');
+            addTile.type = 'button';
+            addTile.className = 'ed-card-add';
+            addTile.title = '点一下上传一张预览图';
+            addTile.innerHTML = '<span>＋</span><small>第 ' + freeSlot.slot + ' 张预览图</small>';
+            var aInput = document.createElement('input');
+            aInput.type = 'file';
+            aInput.accept = 'image/*';
+            aInput.style.display = 'none';
+            addTile.addEventListener('click', function () { aInput.click(); });
+            aInput.addEventListener('change', function () {
+                var file = aInput.files && aInput.files[0];
+                aInput.value = '';
+                if (!file) return;
+                compressIntroFile(file, freeSlot.slot).then(function (res) {
+                    freeSlot.upload = res;
                     markDirty();
-                    renderSiteEditSlots();
                     renderSiteEditCards();
                     updateStatus();
+                }).catch(function (err) {
+                    window.alert('预览图处理失败：' + (err && err.message ? err.message : err));
                 });
-                rowEl.appendChild(delBtn);
-            }
-
-            slotsBox.appendChild(rowEl);
-        });
+            });
+            box.appendChild(addTile);
+            box.appendChild(aInput);
+        }
     }
 
-    function syncSiteEditLive() {
-        if (!siteModalState) return;
-        renderSiteEditPlate();
-        renderSiteEditHead();
-        var dirLabel = $('seIntroDir');
-        if (dirLabel && siteModalState.intro) {
-            var d = siteEditDisplay();
-            var suffix = '';
-            if (d && d.name && d.name !== siteModalState.intro.site) {
-                suffix = '（名称已改为「' + d.name + '」：保存后页面会按新名字找预览图）';
-            }
-            dirLabel.textContent = 'img/intro/' + siteModalState.intro.site + '/' + suffix;
+    function syncDirHint() {
+        var el = $('seDirHint');
+        if (!el) return;
+        var intro = siteModalState && siteModalState.intro;
+        var d = siteEditDisplay();
+        if (!intro) {
+            var nm = d ? d.name : '';
+            el.textContent = nm ? '预览图目录：img/intro/' + nm + '/' : '';
+            return;
         }
+        var txt = '预览图目录：img/intro/' + intro.site + '/';
+        if (d && d.name && d.name !== intro.site) {
+            txt += '　（名称已改为「' + d.name + '」：保存后页面会按新名字找预览图，这里编辑的还是旧目录）';
+        }
+        el.textContent = txt;
     }
 
     function refreshIntroUI() {
         if (!siteModalState) return;
-        var intro = siteModalState.intro;
-        var notesInput = $('seNotes');
-        if (notesInput) {
-            notesInput.disabled = !intro;
-            if (intro) notesInput.value = parseIntroNotes(intro.desc).join('\n');
-        }
-        renderSiteEditSlots();
         renderSiteEditCards();
-        syncSiteEditLive();
+        syncDirHint();
+        updateStatus();
     }
 
     function renderSiteEditFields() {
-        var st = editing;
-        if (!st) return;
-        var sheet = st.sheet;
-        var row = st.row;
-        var cols = sheet.columns;
-        var full = cols.url >= 0;
         var fields = $('seFields');
         if (!fields) return;
         fields.innerHTML = '';
-        currentModalIconThumb = null;
-
-        function makeField(labelText, control, wide) {
-            var wrap = document.createElement('label');
-            wrap.className = 'ed-field' + (wide ? ' ed-wide' : '');
-            var s = document.createElement('span');
-            s.textContent = labelText;
-            wrap.appendChild(s);
-            wrap.appendChild(control);
-            return wrap;
-        }
-        function makeInput(value, setter, opts) {
-            opts = opts || {};
-            var el;
-            if (opts.textarea) {
-                el = document.createElement('textarea');
-                el.rows = opts.rows || 3;
-            } else {
-                el = document.createElement('input');
-                el.type = 'text';
-            }
-            el.value = cellText(value);
-            if (opts.listId) el.setAttribute('list', opts.listId);
-            el.addEventListener('input', function () {
-                setter(el.value);
-                markDirty();
-                schedulePreview();
-                syncSiteEditLive();
-            });
-            return el;
-        }
-
-        var grid = document.createElement('div');
-        grid.className = 'ed-se-grid';
-
-        grid.appendChild(makeField('名称', makeInput(cellText(row[cols.name]), function (v) {
-            row[cols.name] = v;
-        }, full ? null : { listId: 'masterNames' })));
-
-        grid.appendChild(makeField('别称（只在本页显示，留空用名称）', makeInput(cols.alias >= 0 ? cellText(row[cols.alias]) : '', function (v) {
-            var ai = ensureAliasColumn(sheet);
-            row[ai] = v;
-        })));
-
-        if (full) {
-            grid.appendChild(makeField('网址', makeInput(cellText(row[cols.url]), function (v) { row[cols.url] = v; })));
-            var sel = document.createElement('select');
-            for (var s = 1; s <= 6; s++) {
-                var opt = document.createElement('option');
-                opt.value = String(s);
-                opt.textContent = STYLE_NAMES[s] || ('样式 ' + s);
-                sel.appendChild(opt);
-            }
-            sel.value = String(parseInt(cellText(row[cols.style]), 10) || 1);
-            sel.addEventListener('change', function () {
-                row[cols.style] = sel.value;
-                markDirty();
-                schedulePreview();
-                syncSiteEditLive();
-            });
-            grid.appendChild(makeField('底板样式', sel));
-            grid.appendChild(makeField('简介', makeInput(cellText(row[cols.desc]), function (v) { row[cols.desc] = v; }, { textarea: true, rows: 3 }), true));
-            grid.appendChild(makeField('图标', buildIconField(row, cols), true));
-        } else {
-            var note = document.createElement('div');
-            note.className = 'ed-note ed-wide';
-            var master = buildMasterIndex()[cellText(row[cols.name]).trim()];
-            note.textContent = master
-                ? '简略页只保存名字和别称；网址、简介、图标、底板样式取自主页的同名条目：' + master.url
-                : '简略页只保存名字和别称。当前在主页里找不到同名条目，页面上会显示成暗置底板。';
-            grid.appendChild(note);
-        }
-        fields.appendChild(grid);
-
-        var section = document.createElement('div');
-        section.className = 'ed-se-section';
-        var title = document.createElement('div');
-        title.className = 'ed-se-section-title';
-        title.innerHTML = '预览图 <small id="seIntroDir"></small>';
-        section.appendChild(title);
-
-        var notesWrap = document.createElement('div');
-        notesWrap.className = 'ed-field';
-        var notesLabel = document.createElement('span');
-        notesLabel.textContent = '备注（每行一条，依次对应第 1/2/3 张图；留空表示该图没有备注）';
-        var notesInput = document.createElement('textarea');
-        notesInput.id = 'seNotes';
-        notesInput.rows = 2;
-        notesInput.disabled = true;
-        notesInput.placeholder = '例如：点击进入主页';
-        notesInput.addEventListener('input', function () {
-            if (!siteModalState || !siteModalState.intro) return;
-            siteModalState.intro.desc = notesInput.value;
-            siteModalState.intro.descDirty = true;
-            markDirty();
-            renderSiteEditCards();
-        });
-        notesWrap.appendChild(notesLabel);
-        notesWrap.appendChild(notesInput);
-        section.appendChild(notesWrap);
-
-        var slots = document.createElement('div');
-        slots.className = 'ed-se-slots';
-        slots.id = 'seSlots';
-        section.appendChild(slots);
-
         var hint = document.createElement('div');
-        hint.className = 'ed-note';
-        hint.textContent = '图片会压成宽 800 的 WebP（同 tools/compress-intro.py）；上传或删除的预览图在点「保存到 GitHub」时一起提交。';
-        section.appendChild(hint);
-        fields.appendChild(section);
-
+        hint.className = 'ed-se-dirhint';
+        hint.id = 'seDirHint';
+        fields.appendChild(hint);
         var actions = document.createElement('div');
         actions.className = 'ed-se-actions';
         var del = document.createElement('button');
@@ -2059,41 +2321,20 @@
         var siteName = cols.name >= 0 ? cellText(row[cols.name]).trim() : '';
         siteModalState = {
             rowIndex: rowIndex, row: row, sheet: sheet, siteName: siteName,
-            intro: null, seq: ++introLoadSeq
+            loadingSite: '', intro: null, introErr: '', seq: 0
         };
         var modal = $('siteEditModal');
         renderSiteEditFields();
         renderSiteEditPlate();
         renderSiteEditHead();
+        renderSiteEditCards();
+        syncDirHint();
         modal.hidden = false;
         updateSiteEditScale();
         void modal.offsetHeight;
         modal.classList.add('show');
         document.body.classList.add('modal-open');
-
-        if (!siteName) {
-            var msg = '先填写名称，页面会按 img/intro/<名称>/ 找预览图。';
-            var sb = $('seSlots');
-            if (sb) sb.innerHTML = '<div class="ed-se-empty">' + escapeHTML(msg) + '</div>';
-            var cb = $('seCards');
-            if (cb) cb.innerHTML = '<div class="ed-se-empty">' + escapeHTML(msg) + '</div>';
-            return;
-        }
-        renderSiteEditCards();
-        renderSiteEditSlots();
-        var seq = siteModalState.seq;
-        ensureIntroEdit(siteName).then(function (st) {
-            if (!siteModalState || siteModalState.seq !== seq) return;
-            siteModalState.intro = st;
-            refreshIntroUI();
-        }).catch(function (err) {
-            if (!siteModalState || siteModalState.seq !== seq) return;
-            var text = '读取预览图失败：' + (err && err.message ? err.message : err);
-            var sb2 = $('seSlots');
-            if (sb2) sb2.innerHTML = '<div class="ed-se-empty">' + escapeHTML(text) + '</div>';
-            var cb2 = $('seCards');
-            if (cb2) cb2.innerHTML = '<div class="ed-se-empty">' + escapeHTML(text) + '</div>';
-        });
+        if (siteName) loadSiteIntroIntoModal(siteName);
     }
 
     function openTitleModal(rowIndex, sheet, row) {
@@ -2707,6 +2948,23 @@
             closeEditModal();
         });
         $('introLightbox').addEventListener('click', closeEditorLightbox);
+        $('sePlate').addEventListener('click', function (e) {
+            if (!siteModalState || !editing) return;
+            var full = editing.sheet.columns.url >= 0;
+            if (e.target && e.target.closest && e.target.closest('.icon-circle')) {
+                if (full) openIconPicker(editing.row, editing.sheet.columns);
+                return;
+            }
+            if (full) cycleSiteStyle();
+        });
+        $('iconPickerUpload').addEventListener('click', function () { $('iconPickerFile').click(); });
+        $('iconPickerFile').addEventListener('change', function () {
+            var file = $('iconPickerFile').files && $('iconPickerFile').files[0];
+            $('iconPickerFile').value = '';
+            if (!file || !pickerTarget) return;
+            handleIconUpload(file, pickerTarget.row, pickerTarget.cols, null);
+            closeIconPicker();
+        });
         $('iconPickerClose').addEventListener('click', closeIconPicker);
         $('iconPicker').addEventListener('click', function (e) {
             if (e.target === $('iconPicker')) closeIconPicker();
