@@ -529,6 +529,13 @@
         return !!state.icons[fieldName] || !!state.icons[iconWebpName(fieldName)];
     }
 
+    /* 静态资源版本号：GitHub Pages 静态文件缓存 4 小时（404 也会被浏览器缓存同样久）。
+       删除后重新上传同名文件、或刚上传完却一直显示旧图时，把 ASSET_VER 加 1 即可让 URL 带上 ?v= 强刷。 */
+    var ASSET_VER = 2;
+    function withVer(url) {
+        return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ASSET_VER;
+    }
+
     /* 把图标显示到 img 上：优先 .webp，失败回退原文件名；都没有就显示透明占位 */
     function applyIconPreview(img, fieldName) {
         img.onerror = null;
@@ -536,10 +543,10 @@
         if (!fieldName) { img.src = BLANK_ICON; return; }
         var pending = pendingIcons[fieldName];
         if (pending && pending.dataUrl) { img.src = pending.dataUrl; return; }
-        img.src = 'img/icon/' + iconWebpName(fieldName);
+        img.src = withVer('img/icon/' + iconWebpName(fieldName));
         img.onerror = function () {
             img.onerror = null;
-            img.src = 'img/icon/' + fieldName;
+            img.src = withVer('img/icon/' + fieldName);
             img.onerror = function () {
                 img.onerror = null;
                 img.classList.add('icon-missing');
@@ -1582,7 +1589,7 @@
     }
 
     function introFileUrl(siteName, fileName) {
-        return 'img/intro/' + encodeURIComponent(siteName) + '/' + encodeURIComponent(fileName);
+        return withVer('img/intro/' + encodeURIComponent(siteName) + '/' + encodeURIComponent(fileName));
     }
 
     /* desc.txt 按槽位逐行对应：第 1 行配第 1 张、第 2 行配第 2 张……空行表示该张没有备注 */
@@ -1648,7 +1655,7 @@
             }).then(function (name) { if (name) probed[slot] = name; });
         }
         return Promise.all([probeSlot(1), probeSlot(2), probeSlot(3)]).then(function () {
-            return fetch('img/intro/' + encodeURIComponent(siteName) + '/desc.txt', { cache: 'no-store' })
+            return fetch(withVer('img/intro/' + encodeURIComponent(siteName) + '/desc.txt'), { cache: 'no-store' })
                 .then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; });
         }).then(function (desc) {
             return { probed: probed, desc: desc };

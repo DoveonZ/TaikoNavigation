@@ -1367,8 +1367,8 @@
                 if (hasLink) html += ' onclick="window.TAIKO_OPEN_INFO(' + linkData.id + ')" style="cursor:pointer;"';
                 html += '>';
                 if (hasLink && iconSrc) {
-                    html += '<div class="icon-circle"><img src="' + escapeHTML(iconWebp(iconSrc)) +
-                            '" data-fallback="' + escapeHTML(iconSrc) + '" alt="' + escapeHTML(name) +
+                    html += '<div class="icon-circle"><img src="' + escapeHTML(withVer(iconWebp(iconSrc))) +
+                            '" data-fallback="' + escapeHTML(withVer(iconSrc)) + '" alt="' + escapeHTML(name) +
                             '" loading="lazy" onerror="taikoIconFallback(this)"></div>';
                 }
                 html += '</div></div>';
@@ -1380,6 +1380,13 @@
                这样压过的和刚丢进来还没压的图标都能显示。 */
             function iconWebp(src) {
                 return src.replace(/\.[^.\/]+$/, '') + '.webp';
+            }
+            /* 静态资源版本号：GitHub Pages 给静态文件的缓存是 4 小时，连 404 也会被浏览器按同样时长缓存。
+               遇到"刚上传却还是旧图 / 删了又传同名文件后一直加载不出来"时，把 ASSET_VER 加 1，
+               所有图标/预览图 URL 都会带 ?v=，让浏览器重新拉取。 */
+            const ASSET_VER = 2;
+            function withVer(url) {
+                return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ASSET_VER;
             }
             function taikoIconFallback(img) {
                 const orig = img.getAttribute('data-fallback');
@@ -1663,7 +1670,7 @@
                     let i = 0;
                     function next() {
                         if (i >= INTRO_EXTS.length) { resolve(null); return; }
-                        const url = dir + index + '.' + INTRO_EXTS[i++];
+                        const url = withVer(dir + index + '.' + INTRO_EXTS[i++]);
                         const img = new Image();
                         img.onload = function() { resolve(url); };
                         img.onerror = next;
@@ -1680,7 +1687,7 @@
                     probeImage(dir, 1),
                     probeImage(dir, 2),
                     probeImage(dir, 3),
-                    fetch(dir + 'desc.txt')
+                    fetch(withVer(dir + 'desc.txt'))
                         .then(function(r) { return r.ok ? r.text() : ''; })
                         .catch(function() { return ''; })
                 ]).then(function(res) {
@@ -1860,8 +1867,8 @@
                 const plate = document.getElementById('siteModalPlate');
                 if (plate) {
                     plate.innerHTML = iconSrc
-                        ? '<div class="icon-circle"><img src="' + escapeHTML(iconWebp(iconSrc)) +
-                          '" data-fallback="' + escapeHTML(iconSrc) + '" alt="' +
+                        ? '<div class="icon-circle"><img src="' + escapeHTML(withVer(iconWebp(iconSrc))) +
+                          '" data-fallback="' + escapeHTML(withVer(iconSrc)) + '" alt="' +
                           escapeHTML(displayName) + '" onerror="taikoIconFallback(this)"></div>'
                         : '';
                 }

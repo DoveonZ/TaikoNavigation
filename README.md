@@ -162,6 +162,10 @@ python -m http.server 8000
   - 每个图标右上角的 `×` 可以**删除仓库里已有的图标**：先弹确认框，并在里面列出正在使用它的条目
     （删除后这些条目的图标会显示不出来，记得改掉或换图标）；同底名的原图和 `.webp` 会一起删，
     删除是立即通过 GitHub Contents API 提交的（需要 Token，不需要等「保存到 GitHub」）。
+- **静态资源的缓存**：GitHub Pages 给静态文件 `Cache-Control: max-age=14400`（4 小时），而且 404 也会被浏览器按同样时长缓存。
+  `index.html` 和 `editor.html` 里各有一个 `ASSET_VER` 常量，图标/预览图/desc.txt 的 URL 都会带 `?v=ASSET_VER`。
+  如果遇到「删掉图标又重新上传同名文件后一直加载不出来」「刚上传的图在页面/编辑器里还是旧图或失败」这类缓存问题，
+  把两个文件里的 `ASSET_VER` 都加 1 再提交，所有浏览器就会重新拉取这些资源。
 - 底板样式 1~6 在编辑器里分别显示为：**资讯、查分、资源、工具、bot、店铺**。
 - 点「保存到 GitHub」会通过 GitHub Contents API 把新的 `data.json` 提交到当前分支
   （默认 `main`），GitHub Pages 一般几十秒后自动更新。保存前会校验空名字/空网址/
