@@ -197,7 +197,16 @@
     .ed-picker-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--ed-line); }
     .ed-picker-count { color: var(--ed-muted); font-size: 12px; }
     .ed-picker-grid { padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px; overflow: auto; }
-    .ed-picker-item { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: #1a1a10; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: var(--ed-text); font-family: inherit; appearance: none; -webkit-appearance: none; }
+    .ed-picker-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px; background: #1a1a10; border: 1px solid transparent; border-radius: 6px; cursor: pointer; color: var(--ed-text); font-family: inherit; user-select: none; }
+    .ed-picker-del {
+        position: absolute; top: 3px; right: 3px; width: 18px; height: 18px; padding: 0;
+        display: flex; align-items: center; justify-content: center;
+        border: 1px solid rgba(226, 104, 90, 0.55); border-radius: 50%;
+        background: rgba(10, 10, 6, 0.72); color: #f0a095; font-family: inherit;
+        font-size: 12px; line-height: 1; cursor: pointer; opacity: 0.4; transition: opacity 0.12s ease, background 0.12s ease;
+    }
+    .ed-picker-item:hover .ed-picker-del, .ed-picker-del:hover, .ed-picker-del:focus { opacity: 1; }
+    .ed-picker-del:hover { background: rgba(226, 104, 90, 0.35); color: #fff; border-color: #e2685a; }
     .ed-picker-item:hover { border-color: var(--gold); }
     .ed-picker-item img { width: 44px; height: 44px; object-fit: contain; }
     .ed-picker-item span { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -563,6 +572,86 @@
         $('iconPicker').classList.add('ed-hidden');
     }
 
+    /* ---------- 删除仓库里已有的图标（img/icon/） ---------- */
+
+    function iconBaseOf(name) {
+        return cellText(name).replace(/\.[^.\/]+$/, '');
+    }
+
+    /* 一个图标可能同时有原图（如 .png）和压缩后的 .webp：删除时同底名的文件一起删 */
+    function iconDeleteTargets(fileName) {
+        var base = iconBaseOf(fileName).toLowerCase();
+        if (!state.icons) return [fileName];
+        var list = Object.keys(state.icons).filter(function (n) {
+            return /\.(png|jpe?g|gif|webp|ico|svg|bmp)$/i.test(n) && iconBaseOf(n).toLowerCase() === base;
+        });
+        return list.length ? list : [fileName];
+    }
+
+    function iconUsageLabels(fileName) {
+        var base = iconBaseOf(fileName).toLowerCase();
+        var used = [];
+        state.sheets.forEach(function (sheet) {
+            var cols = sheet.columns;
+            if (cols.url < 0 || cols.icon < 0) return;
+            sheet.rows.forEach(function (row) {
+                var f = cellText(row[cols.icon]).trim();
+                if (!f) return;
+                if (iconBaseOf(f).toLowerCase() === base) {
+                    var nm = cols.name >= 0 ? cellText(row[cols.name]).trim() : '';
+                    used.push(sheet.name + '：' + (nm || '(未命名)'));
+                }
+            });
+        });
+        return used;
+    }
+
+    function deleteIconFile(fileName) {
+        if (!state.token) {
+            showSettings(true);
+            window.alert('请先在「设置 / Token」里填入 GitHub Token，才能删除仓库里的图标。');
+            return;
+        }
+        var targets = iconDeleteTargets(fileName);
+        var base = iconBaseOf(fileName);
+        var used = iconUsageLabels(fileName);
+        var msg = '删除图标「' + base + '」？\n\n仓库文件：' + targets.join('、') + '\n';
+        if (used.length) {
+            msg += '\n⚠ 目前有 ' + used.length + ' 个条目在使用这个图标：\n' + used.slice(0, 8).join('、') +
+                (used.length > 8 ? ' 等' : '') + '\n删除后这些条目的图标会显示不出来，保存前记得在对应页面改掉或换图标。';
+        } else {
+            msg += '\n目前没有条目使用它。';
+        }
+        if (!window.confirm(msg)) return;
+        var chain = Promise.resolve();
+        targets.forEach(function (n) {
+            chain = chain.then(function () {
+                return ghDeletePath('img/icon/' + encodeURIComponent(n), '删除图标 ' + n).then(function () {
+                    if (state.icons) delete state.icons[n];
+                });
+            });
+        });
+        chain.then(function () {
+            /* 同底名的待上传图标也一起取消 */
+            Object.keys(pendingIcons).forEach(function (field) {
+                if (iconBaseOf(field).toLowerCase() === base.toLowerCase()) delete pendingIcons[field];
+            });
+            renderIconPicker();
+            refreshDatalists();
+            if (state.loaded) renderSheet();
+            if (siteModalState) renderSiteEditPlate();
+            updateStatus();
+            window.alert('已删除图标：' + targets.join('、'));
+        }).catch(function (err) {
+            if (err.status === 409) {
+                window.alert('删除失败：图标文件刚被别处更新（sha 变了），重新打开选择器再试。\n' + err.message);
+            } else {
+                window.alert('删除图标失败：' + err.message +
+                    (err.status === 403 ? '\n检查 Token 是否对该仓库有 Contents: Read and write 权限。' : ''));
+            }
+        });
+    }
+
     function renderIconPicker() {
         var grid = $('iconPickerGrid');
         grid.innerHTML = '';
@@ -571,24 +660,32 @@
         if (!names.length) {
             var empty = document.createElement('div');
             empty.className = 'ed-picker-empty';
-            empty.textContent = state.icons ? 'img/icon/ 里还没有图标，先在弹窗里点「上传图标」' : '拿不到图标目录列表（GitHub 目录读取失败），可以先上传图标';
+            empty.textContent = state.icons ? 'img/icon/ 里还没有图标，可以在站点弹窗里点挂牌上的图标来上传' : '拿不到图标目录列表（GitHub 目录读取失败），可以先上传图标';
             grid.appendChild(empty);
             return;
         }
         names.forEach(function (name) {
-            var item = document.createElement('button');
-            item.type = 'button';
+            var item = document.createElement('div');
             item.className = 'ed-picker-item';
             item.title = name;
+            item.setAttribute('role', 'button');
+            item.tabIndex = 0;
             var img = document.createElement('img');
             img.alt = '';
             img.loading = 'lazy';
             applyIconPreview(img, name);
             var label = document.createElement('span');
             label.textContent = name.replace(/\.[^.]+$/, '');
-            item.appendChild(img);
-            item.appendChild(label);
-            item.addEventListener('click', function () {
+            var del = document.createElement('button');
+            del.type = 'button';
+            del.className = 'ed-picker-del';
+            del.title = '删除这个图标（仓库 img/icon/ 里的文件也会删掉）';
+            del.textContent = '×';
+            del.addEventListener('click', function (e) {
+                e.stopPropagation();
+                deleteIconFile(name);
+            });
+            function choose() {
                 if (pickerTarget) {
                     pickerTarget.row[pickerTarget.cols.icon] = name;
                     markDirty();
@@ -599,6 +696,13 @@
                 }
                 closeIconPicker();
                 renderSheet();
+            }
+            item.appendChild(img);
+            item.appendChild(label);
+            item.appendChild(del);
+            item.addEventListener('click', choose);
+            item.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose(); }
             });
             grid.appendChild(item);
         });
