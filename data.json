@@ -134,7 +134,7 @@
           "TaikoUniverse",
           "https://eitan3587.github.io/TaikoUniverse-Site/",
           "",
-          "TaikoUniverse.png",
+          "TaikoUniverse.webp",
           3
         ],
         [
@@ -191,6 +191,13 @@
           "https://whmhammer.github.io/tja-tools",
           "可以将tja文件转化为wiki样式的静态谱面图",
           "0.png",
+          4
+        ],
+        [
+          "UniverseTJA",
+          "https://universetja.pages.dev/",
+          "TJA编辑、静态谱面预览、动态谱面预览一体化的编辑器\n",
+          "TaikoUniverse.webp",
           4
         ],
         [
