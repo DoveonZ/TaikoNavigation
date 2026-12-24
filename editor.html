@@ -202,6 +202,15 @@
     .ed-picker-item img { width: 44px; height: 44px; object-fit: contain; }
     .ed-picker-item span { font-size: 10px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ed-picker-empty { padding: 24px; color: var(--ed-muted); text-align: center; grid-column: 1 / -1; }
+    #sitePickerSearch { width: min(240px, 34vw); flex: 0 1 auto; }
+    .ed-site-grid { padding: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; overflow: auto; }
+    .ed-site-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #1a1a10; border: 1px solid transparent; border-radius: 8px; cursor: pointer; color: var(--ed-text); font-family: inherit; text-align: left; }
+    .ed-site-item:hover { border-color: var(--gold); }
+    .ed-site-item img { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; border-radius: 6px; background: rgba(255, 255, 255, 0.06); }
+    .ed-site-item .ed-site-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .ed-site-item .ed-site-name { font-size: 13px; font-weight: 700; color: #f2ead9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-site-item .ed-site-url { font-size: 11px; color: var(--ed-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .ed-site-empty { padding: 24px; color: var(--ed-muted); text-align: center; grid-column: 1 / -1; }
 
     /* ---------- 密码锁 ---------- */
     #lockScreen { display: none; }
@@ -360,6 +369,20 @@
             <button id="iconPickerClose" class="ed-btn" type="button">关闭</button>
         </div>
         <div class="ed-picker-grid" id="iconPickerGrid"></div>
+    </div>
+</div>
+
+<!-- 分支页“添加站点”：只能从主页（完整信息页）里选一个，不能新建。 -->
+<div id="sitePicker" class="ed-picker ed-hidden">
+    <div class="ed-picker-panel">
+        <div class="ed-picker-head">
+            <strong>从主页选择站点</strong>
+            <input id="sitePickerSearch" type="text" placeholder="搜索名称 / 网址 / 简介" autocomplete="off">
+            <span class="ed-picker-count" id="sitePickerCount"></span>
+            <span class="ed-spacer"></span>
+            <button id="sitePickerClose" class="ed-btn" type="button">关闭</button>
+        </div>
+        <div class="ed-site-grid" id="sitePickerGrid"></div>
     </div>
 </div>
 
@@ -1366,8 +1389,18 @@
         }, 60);
     }
 
+    function updateAddLinkButton() {
+        var btn = $('btnAddLink');
+        if (!btn) return;
+        var sheet = state.sheets[state.active];
+        var branch = !!(sheet && sheet.columns && sheet.columns.url < 0);
+        btn.textContent = branch ? '＋ 从主页添加站点' : '＋ 新增链接';
+        btn.title = branch ? '分支页的站点只能从主页里选一个加入（不会新建站点）' : '新增一个站点链接';
+    }
+
     function renderAll() {
         renderTabs();
+        updateAddLinkButton();
         applyPreviewScale();
         refreshDatalists();
         renderSheet();
@@ -1838,47 +1871,78 @@
         input.addEventListener('blur', function () { commit(true); });
     }
 
-    function startRefEdit() {
-        if (!editing) return;
-        var cols = editing.sheet.columns;
-        if (cols.url >= 0) return;
-        var chip = $('seRefChip');
-        if (!chip) return;
-        var d = siteEditDisplay();
-        chip.innerHTML = '';
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.className = 'ed-ref-input';
-        input.setAttribute('list', 'masterNames');
-        input.value = d.name || '';
-        chip.appendChild(input);
-        input.focus();
-        try { input.select(); } catch (e) {}
-        var done = false;
-        function commit(save) {
-            if (done) return;
-            done = true;
-            if (save) {
-                var v = input.value.trim();
-                if (v !== (d.name || '')) {
-                    editing.row[cols.name] = v;
-                    markDirty();
-                    schedulePreview();
-                    renderSiteEditHead();
-                    renderSiteEditPlate();
-                    onSiteNameChanged();
-                } else {
-                    updateSiteEditRefChip();
-                }
-            } else {
-                updateSiteEditRefChip();
-            }
-        }
-        input.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); commit(true); }
-            else if (e.key === 'Escape') { e.stopPropagation(); commit(false); }
+    /* ---------- 分支页：站点只能从主页（完整信息页）里选，不能新建 ---------- */
+
+    var sitePickerOnPick = null;
+
+    function masterSiteList() {
+        var master = buildMasterIndex();
+        return Object.keys(master).map(function (n) {
+            return { name: n, url: master[n].url || '', desc: master[n].desc || '', icon: master[n].icon || '' };
+        }).sort(function (a, b) { return a.name.localeCompare(b.name, 'zh-Hans-CN'); });
+    }
+
+    function openSitePicker(onPick) {
+        sitePickerOnPick = onPick;
+        var search = $('sitePickerSearch');
+        if (search) search.value = '';
+        renderSitePicker();
+        $('sitePicker').classList.remove('ed-hidden');
+        setTimeout(function () { try { search.focus(); } catch (e) {} }, 0);
+    }
+
+    function closeSitePicker() {
+        sitePickerOnPick = null;
+        $('sitePicker').classList.add('ed-hidden');
+    }
+
+    function renderSitePicker() {
+        var grid = $('sitePickerGrid');
+        if (!grid) return;
+        grid.innerHTML = '';
+        var all = masterSiteList();
+        var q = cellText($('sitePickerSearch').value).trim().toLowerCase();
+        var list = !q ? all : all.filter(function (it) {
+            return it.name.toLowerCase().indexOf(q) >= 0 ||
+                it.url.toLowerCase().indexOf(q) >= 0 ||
+                it.desc.toLowerCase().indexOf(q) >= 0;
         });
-        input.addEventListener('blur', function () { commit(true); });
+        $('sitePickerCount').textContent = list.length + ' / ' + all.length;
+        if (!list.length) {
+            var empty = document.createElement('div');
+            empty.className = 'ed-site-empty';
+            empty.textContent = '没有匹配的主页条目。分支页只能加主页里已有的站点，新站点请到主页添加。';
+            grid.appendChild(empty);
+            return;
+        }
+        list.forEach(function (it) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'ed-site-item';
+            item.title = it.name + '\n' + it.url;
+            var img = document.createElement('img');
+            img.alt = '';
+            img.loading = 'lazy';
+            applyIconPreview(img, it.icon);
+            var txt = document.createElement('span');
+            txt.className = 'ed-site-text';
+            var nm = document.createElement('span');
+            nm.className = 'ed-site-name';
+            nm.textContent = it.name;
+            var urlEl = document.createElement('span');
+            urlEl.className = 'ed-site-url';
+            urlEl.textContent = it.url;
+            txt.appendChild(nm);
+            txt.appendChild(urlEl);
+            item.appendChild(img);
+            item.appendChild(txt);
+            item.addEventListener('click', function () {
+                var cb = sitePickerOnPick;
+                closeSitePicker();
+                if (cb) cb(it.name);
+            });
+            grid.appendChild(item);
+        });
     }
 
     function renderSiteEditHead() {
@@ -1974,10 +2038,21 @@
             var ref = document.createElement('div');
             ref.className = 'ed-ref-chip';
             ref.id = 'seRefChip';
-            ref.title = '点一下改关联的站点名（要能在主页里找到）';
+            ref.title = '点一下从主页里选一个站点（分支页不能新建站点）';
             ref.addEventListener('click', function (e) {
                 if (e.target && e.target.closest && e.target.closest('input')) return;
-                startRefEdit();
+                openSitePicker(function (name) {
+                    if (!editing) return;
+                    var cols2 = editing.sheet.columns;
+                    var cur = siteEditDisplay();
+                    if (cur && cur.name === name) return;
+                    editing.row[cols2.name] = name;
+                    markDirty();
+                    schedulePreview();
+                    renderSiteEditHead();
+                    renderSiteEditPlate();
+                    onSiteNameChanged();
+                });
             });
             head.appendChild(ref);
             updateSiteEditRefChip();
@@ -2372,9 +2447,23 @@
         var addBelow = document.createElement('button');
         addBelow.type = 'button';
         addBelow.className = 'ed-btn';
-        addBelow.textContent = '在下方新增链接';
+        addBelow.textContent = cols.url < 0 ? '在下方从主页添加站点' : '在下方新增链接';
         addBelow.addEventListener('click', function () {
             var idx = editing ? editing.rowIndex : rowIndex;
+            if (cols.url < 0) {
+                openSitePicker(function (name) {
+                    if (!sheet || state.sheets[state.active] !== sheet) return;
+                    var newRow = new Array(sheet.header.length).fill('');
+                    newRow[cols.name >= 0 ? cols.name : 0] = name;
+                    if (cols.style >= 0) newRow[cols.style] = '';
+                    closeEditModal();
+                    sheet.rows.splice(idx + 1, 0, newRow);
+                    markDirty();
+                    renderSheet();
+                    openEditModal(idx + 1);
+                });
+                return;
+            }
             var newRow = new Array(sheet.header.length).fill('');
             newRow[cols.name >= 0 ? cols.name : 0] = '新站点';
             if (cols.style >= 0) newRow[cols.style] = (cols.url >= 0) ? '1' : '';
@@ -2460,6 +2549,11 @@
         var sheet = state.sheets[state.active];
         if (!sheet) return;
         var cols = sheet.columns;
+        /* 分支页（简略页）只能从主页里选一个站点加入，不能新建站点名 */
+        if (kind === 'link' && cols.url < 0) {
+            openSitePicker(function (name) { addBranchLinkFromMaster(sheet, name); });
+            return;
+        }
         var row = new Array(sheet.header.length).fill('');
         if (kind === 'title') {
             row[cols.name >= 0 ? cols.name : 0] = '新标题';
@@ -2475,6 +2569,21 @@
         openEditModal(idx);
         var sel = document.querySelector('#editorArea [data-row-index="' + idx + '"]');
         if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'center' });
+    }
+
+    function addBranchLinkFromMaster(sheet, name) {
+        if (!sheet || state.sheets[state.active] !== sheet) return;
+        var cols = sheet.columns;
+        var row = new Array(sheet.header.length).fill('');
+        row[cols.name >= 0 ? cols.name : 0] = name;
+        if (cols.style >= 0) row[cols.style] = '';
+        sheet.rows.push(row);
+        var idx = sheet.rows.length - 1;
+        markDirty();
+        renderSheet();
+        var sel = document.querySelector('#editorArea [data-row-index="' + idx + '"]');
+        if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: 'center' });
+        openEditModal(idx);
     }
 
     function newSheet() {
@@ -2969,6 +3078,11 @@
         $('iconPicker').addEventListener('click', function (e) {
             if (e.target === $('iconPicker')) closeIconPicker();
         });
+        $('sitePickerClose').addEventListener('click', closeSitePicker);
+        $('sitePicker').addEventListener('click', function (e) {
+            if (e.target === $('sitePicker')) closeSitePicker();
+        });
+        $('sitePickerSearch').addEventListener('input', renderSitePicker);
         $('cfgApply').addEventListener('click', applySettings);
         $('cfgClearToken').addEventListener('click', function () {
             state.token = '';
@@ -2984,6 +3098,7 @@
 
         document.addEventListener('keydown', function (e) {
             if (e.key !== 'Escape') return;
+            if (!$('sitePicker').classList.contains('ed-hidden')) { closeSitePicker(); return; }
             if (!$('iconPicker').classList.contains('ed-hidden')) { closeIconPicker(); return; }
             if (closeEditorLightbox()) return;
             if (!$('titleModal').classList.contains('ed-hidden')) { closeEditModal(); return; }
