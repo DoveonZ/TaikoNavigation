@@ -1388,6 +1388,13 @@
             function withVer(url) {
                 return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'v=' + ASSET_VER;
             }
+            /* 预览图/desc.txt 会因为在线编辑（上传、替换、删除、给站点改名）而变，而 GitHub Pages
+               会把旧 404 也缓存 4 小时。所以它们再额外带一个"页面加载时间"的版本号：
+               每次刷新页面都重新探测，上传完立刻就能看到，不会再被旧缓存卡住。 */
+            const PREVIEW_VER = Date.now();
+            function withPreviewVer(url) {
+                return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'pv=' + PREVIEW_VER;
+            }
             function taikoIconFallback(img) {
                 const orig = img.getAttribute('data-fallback');
                 img.onerror = null;
@@ -1670,7 +1677,7 @@
                     let i = 0;
                     function next() {
                         if (i >= INTRO_EXTS.length) { resolve(null); return; }
-                        const url = withVer(dir + index + '.' + INTRO_EXTS[i++]);
+                        const url = withPreviewVer(dir + index + '.' + INTRO_EXTS[i++]);
                         const img = new Image();
                         img.onload = function() { resolve(url); };
                         img.onerror = next;
@@ -1687,7 +1694,7 @@
                     probeImage(dir, 1),
                     probeImage(dir, 2),
                     probeImage(dir, 3),
-                    fetch(withVer(dir + 'desc.txt'))
+                    fetch(withPreviewVer(dir + 'desc.txt'))
                         .then(function(r) { return r.ok ? r.text() : ''; })
                         .catch(function() { return ''; })
                 ]).then(function(res) {
